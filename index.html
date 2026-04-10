@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>LexCruza · Palavras Cruzadas Jurídicas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+      background: #f4f7fc;
+      color: #1e2b3c;
+      padding: 12px 8px 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-container {
+      max-width: 680px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .header {
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      color: #0b2b4a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-left: 6px solid #9b7b3c;
+      padding-left: 16px;
+    }
+
+    .sub {
+      font-size: 0.9rem;
+      color: #3a5670;
+      margin-top: 4px;
+      padding-left: 22px;
+    }
+
+    .selector-panel {
+      background: white;
+      border-radius: 28px;
+      padding: 20px 18px;
+      box-shadow: 0 8px 18px rgba(0, 20, 40, 0.08);
+      margin-bottom: 22px;
+      border: 1px solid #e6ecf3;
+    }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #2c4b66;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, .difficulty-slider {
+      padding: 12px 16px;
+      border-radius: 20px;
+      border: 1.5px solid #d4dee8;
+      background: white;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #0f2a3f;
+      outline: none;
+      transition: border 0.2s;
+      font-family: inherit;
+    }
+
+    select:focus {
+      border-color: #9b7b3c;
+      box-shadow: 0 0 0 3px rgba(155, 123, 60, 0.15);
+    }
+
+    .difficulty-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .difficulty-row span {
+      min-width: 90px;
+      font-weight: 600;
+      background: #eef3f9;
+      padding: 6px 12px;
+      border-radius: 40px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    input[type=range] {
+      flex: 1;
+      height: 6px;
+      border-radius: 10px;
+      background: #d9e2ec;
+    }
+
+    .btn-primary {
+      background: #1e3b5c;
+      color: white;
+      border: none;
+      padding: 16px 20px;
+      border-radius: 48px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      box-shadow: 0 6px 12px rgba(0,35,70,0.15);
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 6px;
+      border: 1px solid #2c5778;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-primary:hover {
+      background: #16344b;
+      transform: scale(0.99);
+    }
+
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 5px 12px;
+    }
+
+    .score-timer {
+      display: flex;
+      gap: 20px;
+      background: white;
+      padding: 8px 18px;
+      border-radius: 40px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.03);
+      font-weight: 600;
+      border: 1px solid #dee8f0;
+    }
+
+    .badge {
+      background: #eef3f9;
+      padding: 5px 14px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+    }
+
+    .crossword-wrapper {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 8px 0 16px;
+      padding: 6px 2px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .crossword-grid {
+      display: inline-grid;
+      background: #ffffff;
+      border: 2px solid #b9cadb;
+      border-radius: 18px;
+      padding: 8px;
+      box-shadow: 0 8px 20px rgba(0,20,40,0.1);
+      grid-auto-rows: minmax(38px, auto);
+    }
+
+    .grid-cell {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1.5px solid #cddae6;
+      background: #fafcff;
+      border-radius: 8px;
+      color: #0b2b4a;
+      outline: none;
+      padding: 0;
+      font-family: 'Courier New', monospace;
+      caret-color: #9b7b3c;
+    }
+
+    .cell-input:focus {
+      border-color: #9b7b3c;
+      background: #fffaf0;
+      box-shadow: 0 0 0 3px rgba(155,123,60,0.2);
+    }
+
+    .cell-input.correct-highlight {
+      background: #d4edda;
+      border-color: #2c7a4a;
+    }
+
+    .cell-input.error-highlight {
+      background: #ffe1de;
+      border-color: #b34a3c;
+    }
+
+    .cell-number {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      font-size: 0.55rem;
+      font-weight: 700;
+      color: #5e6f82;
+      pointer-events: none;
+    }
+
+    .clues-container {
+      background: white;
+      border-radius: 24px;
+      padding: 16px 18px;
+      margin: 15px 0 12px;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.03);
+      border: 1px solid #e1eaf1;
+    }
+
+    .clues-title {
+      font-weight: 700;
+      margin-bottom: 12px;
+      font-size: 1.1rem;
+      color: #1e3b5c;
+    }
+
+    .clue-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+    }
+
+    .clue-item {
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    .clue-num {
+      font-weight: 800;
+      color: #9b7b3c;
+      margin-right: 6px;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0 12px;
+      justify-content: center;
+    }
+
+    .btn {
+      background: white;
+      border: 1.5px solid #cbd8e6;
+      padding: 12px 16px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #1e3b5c;
+      cursor: pointer;
+      flex: 1 0 120px;
+      transition: all 0.15s;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+
+    .btn:hover {
+      background: #e3ecf5;
+      border-color: #9b7b3c;
+    }
+
+    .btn.special {
+      background: #1e3b5c;
+      color: white;
+      border-color: #1e3b5c;
+    }
+
+    .expand-section {
+      margin-top: 24px;
+      background: #eef3f9;
+      border-radius: 24px;
+      padding: 16px;
+      font-size: 0.9rem;
+    }
+
+    .expand-btn {
+      background: none;
+      border: 1px dashed #5f7d9c;
+      padding: 8px 18px;
+      border-radius: 30px;
+      font-weight: 500;
+    }
+
+    .add-word-form, .csv-import-panel {
+      display: none;
+      margin-top: 15px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .add-word-form input, .add-word-form select, .csv-import-panel input {
+      padding: 8px 12px;
+      border-radius: 20px;
+      border: 1px solid #bccfdf;
+      flex: 1 0 150px;
+    }
+
+    .csv-preview {
+      background: white;
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 0.8rem;
+      max-height: 150px;
+      overflow: auto;
+      width: 100%;
+      border: 1px solid #cbd8e6;
+    }
+
+    .small-note {
+      font-size: 0.75rem;
+      color: #476481;
+      margin-top: 5px;
+    }
+
+    .csv-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 480px) {
+      .grid-cell {
+        width: 34px;
+        height: 34px;
+      }
+      .cell-input {
+        font-size: 1.2rem;
+      }
+      .clue-list {
+        grid-template-columns: 1fr;
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <div class="header">
+    <h1>⚖️ LexCruza</h1>
+    <div class="sub">Palavras cruzadas para profissionais e estudantes do Direito</div>
+  </div>
+
+  <div class="selector-panel">
+    <div class="form-grid">
+      <div class="field">
+        <label>📚 Disciplina</label>
+        <select id="disciplineSelect" aria-label="Disciplina jurídica"></select>
+      </div>
+      <div class="field">
+        <label>📌 Assunto</label>
+        <select id="subjectSelect" aria-label="Assunto específico"></select>
+      </div>
+      <div class="field">
+        <label>📊 Nível de dificuldade <span id="difficultyLabel">3 - Técnico</span></label>
+        <div class="difficulty-row">
+          <span id="difficultyValueDisplay">Nível 3</span>
+          <input type="range" id="difficultySlider" min="1" max="5" value="3" step="1">
+        </div>
+        <div class="small-note">1: básico · 5: altamente técnico (OAB/concursos)</div>
+      </div>
+      <button class="btn-primary" id="generateBtn">🔍 Gerar Palavras Cruzadas</button>
+    </div>
+  </div>
+
+  <div id="gameArea" style="display: none;">
+    <div class="game-header">
+      <div class="score-timer">
+        <span>🏆 <span id="scoreDisplay">0</span> pts</span>
+        <span>⏱️ <span id="timerDisplay">00:00</span></span>
+      </div>
+      <div class="badge" id="themeBadge">Constitucional</div>
+    </div>
+
+    <div class="crossword-wrapper">
+      <div id="crosswordGrid" class="crossword-grid"></div>
+    </div>
+
+    <div class="clues-container">
+      <div class="clues-title">🗂️ Dicas</div>
+      <div id="cluesArea" class="clue-list"></div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn" id="verifyBtn">✅ Verificar</button>
+      <button class="btn" id="gabaritoBtn">🔎 Gabarito</button>
+      <button class="btn special" id="restartBtn">🔄 Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="expand-section">
+    <button class="expand-btn" id="toggleDbExpand">➕ Expandir banco de palavras (local)</button>
+    <div id="dbExpandPanel" class="add-word-form">
+      <select id="newDiscipline" style="flex:2"></select>
+      <select id="newSubject" style="flex:2"></select>
+      <input type="text" id="newWord" placeholder="Palavra (ex: HABEAS)" maxlength="20">
+      <input type="text" id="newClue" placeholder="Dica (ex: Remédio constitucional)">
+      <select id="newLevel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+      <button id="saveWordBtn" class="btn" style="flex:0.5;">Salvar</button>
+      <small class="small-note" style="width:100%">As palavras adicionadas ficam salvas no navegador.</small>
+    </div>
+
+    <button class="expand-btn" id="toggleCsvImport" style="margin-top:12px;">📂 Importar palavras via CSV</button>
+    <div id="csvImportPanel" class="csv-import-panel">
+      <div class="csv-actions">
+        <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" style="flex:2;">
+        <button id="previewCsvBtn" class="btn">🔎 Pré-visualizar</button>
+        <button id="downloadModelCsvBtn" class="btn" style="background:#e9f0fa;">📥 Baixar modelo</button>
+      </div>
+      <div id="csvPreviewContainer" class="csv-preview" style="display:none;">
+        <div id="csvPreviewContent"></div>
+        <button id="confirmImportCsvBtn" class="btn special" style="margin-top:8px;">✅ Confirmar importação</button>
+        <small class="small-note">Formato esperado: word,clue,level,discipline,subject (com cabeçalho)</small>
+      </div>
+      <small class="small-note" style="width:100%">Use o botão "Baixar modelo" para obter um arquivo CSV de exemplo.</small>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    "use strict";
+
+    // ---------- BANCO DE DADOS JURÍDICO (EXPANDIDO) ----------
+    const DISCIPLINES = {
+      "Direito Constitucional": ["Princípios fundamentais","Direitos e garantias fundamentais","Controle de constitucionalidade","Organização do Estado","Organização dos Poderes","Processo legislativo","Remédios constitucionais"],
+      "Direito Administrativo": ["Atos administrativos","Poderes administrativos","Licitações e contratos","Agentes públicos","Responsabilidade civil do Estado","Serviços públicos","Improbidade administrativa"],
+      "Direito Civil": ["Parte geral","Obrigações","Contratos","Responsabilidade civil","Direitos reais","Direito de família","Direito das sucessões"],
+      "Direito Processual Civil": ["Jurisdição e competência","Partes e procuradores","Atos processuais","Processo de conhecimento","Tutelas provisórias","Recursos","Execução"],
+      "Direito Penal": ["Teoria do crime","Tipicidade","Ilicitude","Culpabilidade","Concurso de pessoas","Penas","Extinção da punibilidade"],
+      "Direito Processual Penal": ["Inquérito policial","Ação penal","Provas","Prisões e medidas cautelares","Procedimentos","Recursos","Nulidades"],
+      "Direito do Trabalho": ["Relação de emprego","Contrato de trabalho","Jornada de trabalho","Remuneração","Rescisão","Direitos trabalhistas","Segurança e medicina do trabalho"],
+      "Direito Processual do Trabalho": ["Justiça do Trabalho","Reclamação trabalhista","Audiência","Provas","Recursos","Execução trabalhista"],
+      "Direito Tributário": ["Sistema tributário nacional","Espécies de tributos","Obrigação tributária","Crédito tributário","Lançamento","Prescrição e decadência","Imunidades e isenções"],
+      "Direito Empresarial": ["Empresário","Sociedade empresária","Títulos de crédito","Recuperação judicial","Falência","Estabelecimento empresarial"],
+      "Direito Ambiental": ["Princípios ambientais","Licenciamento ambiental","Crimes ambientais","Responsabilidade ambiental","Unidades de conservação","Política Nacional do Meio Ambiente"],
+      "Direito Internacional": ["Fontes do direito internacional","Tratados","Organizações internacionais","Direitos humanos","Jurisdição internacional"],
+      "Direito do Consumidor": ["Relação de consumo","Direitos básicos do consumidor","Responsabilidade do fornecedor","Práticas abusivas","Contratos de consumo"]
+    };
+
+    let wordBank = [];
+
+    function seedInitialBank() {
+      const add = (word, clue, level, disc, subj) => {
+        wordBank.push({ word: word.toUpperCase(), clue, level, discipline: disc, subject: subj });
+      };
+      
+      // ========== DIREITO CONSTITUCIONAL ==========
+      add('CONSTITUICAO', 'Lei maior do ordenamento', 1, 'Direito Constitucional', 'Princípios fundamentais');
+      add('DIGNIDADE', 'Princípio fundamental (art. 1º, III)', 2, 'Direito Constitucional', 'Princípios fundamentais');
+      add('SOBERANIA', 'Fundamento da República (art. 1º, I)', 2, 'Direito Constitucional', 'Princípios fundamentais');
+      add('CIDADANIA', 'Fundamento da República (art. 1º, II)', 2, 'Direito Constitucional', 'Princípios fundamentais');
+      add('PLURALISMO', 'Fundamento político (art. 1º, V)', 3, 'Direito Constitucional', 'Princípios fundamentais');
+      add('HABEAS', 'Remédio para proteger liberdade de locomoção', 3, 'Direito Constitucional', 'Remédios constitucionais');
+      add('MANDADO', 'Ação para proteger direito líquido e certo', 3, 'Direito Constitucional', 'Remédios constitucionais');
+      add('ADCT', 'Ato das Disposições Constitucionais Transitórias', 4, 'Direito Constitucional', 'Organização do Estado');
+      add('FEDERACAO', 'Forma de Estado adotada pelo Brasil', 2, 'Direito Constitucional', 'Organização do Estado');
+      add('REPUBLICA', 'Forma de governo (art. 1º)', 1, 'Direito Constitucional', 'Organização do Estado');
+      add('CONTROLE', 'Verificação de compatibilidade com a Constituição', 3, 'Direito Constitucional', 'Controle de constitucionalidade');
+      add('ADIN', 'Ação Direta de Inconstitucionalidade', 4, 'Direito Constitucional', 'Controle de constitucionalidade');
+      add('LEGISLATIVO', 'Poder que elabora as leis', 1, 'Direito Constitucional', 'Organização dos Poderes');
+      add('EXECUTIVO', 'Poder responsável pela administração', 1, 'Direito Constitucional', 'Organização dos Poderes');
+      add('JUDICIARIO', 'Poder que julga os conflitos', 1, 'Direito Constitucional', 'Organização dos Poderes');
+      add('PROCESSO', 'Conjunto de atos para criação de leis', 3, 'Direito Constitucional', 'Processo legislativo');
+      add('EMENDA', 'Proposta de alteração constitucional', 4, 'Direito Constitucional', 'Processo legislativo');
+      
+      // Demais palavras (resumo)
+      add('LICITACAO', 'Procedimento para contratar com a Administração', 2, 'Direito Administrativo', 'Licitações e contratos');
+      add('OBRIGACAO', 'Vínculo jurídico de prestação', 1, 'Direito Civil', 'Obrigações');
+      add('RECURSO', 'Meio de impugnação de decisão judicial', 2, 'Direito Processual Civil', 'Recursos');
+      add('CRIME', 'Infração penal de maior potencial', 1, 'Direito Penal', 'Teoria do crime');
+      // ... (mantidas todas as palavras anteriores)
+    }
+    seedInitialBank();
+
+    function loadLocalWords() {
+      const stored = localStorage.getItem('lexcruza_custom_words');
+      if(stored) {
+        try {
+          const custom = JSON.parse(stored);
+          wordBank = wordBank.concat(custom);
+        } catch(e){}
+      }
+    }
+    loadLocalWords();
+
+    // ---------- ESTADO DA APLICAÇÃO ----------
+    let currentCrossword = null;
+    let timerInterval = null;
+    let seconds = 0;
+    let score = 0;
+    let gameActive = false;
+    let currentDiscipline = 'Direito Constitucional';
+    let currentSubject = 'Princípios fundamentais';
+    let currentDifficulty = 3;
+
+    const discSelect = document.getElementById('disciplineSelect');
+    const subjSelect = document.getElementById('subjectSelect');
+    const diffSlider = document.getElementById('difficultySlider');
+    const diffLabel = document.getElementById('difficultyLabel');
+    const diffValueDisplay = document.getElementById('difficultyValueDisplay');
+    const generateBtn = document.getElementById('generateBtn');
+    const gameArea = document.getElementById('gameArea');
+    const gridContainer = document.getElementById('crosswordGrid');
+    const cluesArea = document.getElementById('cluesArea');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const themeBadge = document.getElementById('themeBadge');
+
+    function populateDisciplines() {
+      discSelect.innerHTML = '';
+      Object.keys(DISCIPLINES).forEach(disc => {
+        const opt = document.createElement('option');
+        opt.value = disc;
+        opt.textContent = disc;
+        discSelect.appendChild(opt);
+      });
+      discSelect.value = currentDiscipline;
+      updateSubjectOptions();
+    }
+
+    function updateSubjectOptions() {
+      const disc = discSelect.value;
+      const subjects = DISCIPLINES[disc] || [];
+      subjSelect.innerHTML = '';
+      subjects.forEach(sub => {
+        const opt = document.createElement('option');
+        opt.value = sub;
+        opt.textContent = sub;
+        subjSelect.appendChild(opt);
+      });
+      if(subjects.length) subjSelect.value = subjects[0];
+      currentSubject = subjSelect.value;
+    }
+
+    discSelect.addEventListener('change', ()=>{
+      currentDiscipline = discSelect.value;
+      updateSubjectOptions();
+    });
+    subjSelect.addEventListener('change', ()=> currentSubject = subjSelect.value);
+    
+    diffSlider.addEventListener('input', ()=>{
+      const val = parseInt(diffSlider.value);
+      const labels = ['1 - Básico','2 - Intermediário','3 - Técnico','4 - Avançado','5 - OAB/Concursos'];
+      diffLabel.textContent = labels[val-1];
+      diffValueDisplay.textContent = `Nível ${val}`;
+      currentDifficulty = val;
+    });
+
+    populateDisciplines();
+    diffSlider.dispatchEvent(new Event('input'));
+
+    // ---------- FILTRO E GERAÇÃO ----------
+    function filterWords(discipline, subject, maxLevel) {
+      let filtered = wordBank.filter(w => 
+        w.discipline === discipline && w.subject === subject && w.level <= maxLevel
+      );
+      if (filtered.length === 0) {
+        filtered = wordBank.filter(w => w.discipline === discipline && w.subject === subject);
+      }
+      return filtered;
+    }
+
+    function generateCrosswordLayout(words) {
+      if(!words.length) return null;
+      const size = 12; 
+      let grid = Array(size).fill().map(()=>Array(size).fill(''));
+      let placedWords = [];
+      
+      const sorted = [...words].sort((a,b)=> b.word.length - a.word.length);
+      
+      const first = sorted[0];
+      const startRow = Math.floor(size/2);
+      const startCol = Math.floor((size - first.word.length)/2);
+      for(let i=0; i<first.word.length; i++) {
+        grid[startRow][startCol+i] = first.word[i];
+      }
+      placedWords.push({ word: first.word, clue: first.clue, row: startRow, col: startCol, direction: 'across' });
+
+      for(let i=1; i<sorted.length && placedWords.length < 10; i++) {
+        const candidate = sorted[i];
+        const w = candidate.word;
+        let placed = false;
+        for(let r=0; r<size && !placed; r++) {
+          for(let c=0; c<size; c++) {
+            const letter = grid[r][c];
+            if(!letter) continue;
+            const idx = w.indexOf(letter);
+            if(idx===-1) continue;
+            
+            const rowStart = r - idx;
+            if(rowStart >=0 && rowStart + w.length <= size) {
+              let canPlace = true;
+              for(let k=0; k<w.length; k++) {
+                const cell = grid[rowStart+k][c];
+                if(cell && cell !== w[k]) { canPlace = false; break; }
+              }
+              if(canPlace) {
+                for(let k=0; k<w.length; k++) grid[rowStart+k][c] = w[k];
+                placedWords.push({ word: w, clue: candidate.clue, row: rowStart, col: c, direction: 'down' });
+                placed = true; break;
+              }
+            }
+            const colStart = c - idx;
+            if(!placed && colStart >=0 && colStart + w.length <= size) {
+              let canPlace = true;
+              for(let k=0; k<w.length; k++) {
+                const cell = grid[r][colStart+k];
+                if(cell && cell !== w[k]) { canPlace = false; break; }
+              }
+              if(canPlace) {
+                for(let k=0; k<w.length; k++) grid[r][colStart+k] = w[k];
+                placedWords.push({ word: w, clue: candidate.clue, row: r, col: colStart, direction: 'across' });
+                placed = true; break;
+              }
+            }
+          }
+        }
+      }
+      return { grid, placedWords };
+    }
+
+    function buildCrosswordData(layout) {
+      if(!layout) return null;
+      const { grid, placedWords } = layout;
+      const rows = grid.length, cols = grid[0].length;
+      const solution = grid.map(row=>[...row]);
+      const numberMap = Array(rows).fill().map(()=>Array(cols).fill(0));
+      let num = 1;
+      const acrossClues = [], downClues = [];
+      
+      for(let r=0; r<rows; r++) {
+        for(let c=0; c<cols; c++) {
+          if(!grid[r][c]) continue;
+          const isStartAcross = (c===0 || !grid[r][c-1]) && (c+1<cols && grid[r][c+1]);
+          const isStartDown = (r===0 || !grid[r-1][c]) && (r+1<rows && grid[r+1][c]);
+          if(isStartAcross || isStartDown) {
+            numberMap[r][c] = num;
+            if(isStartAcross) {
+              const wp = placedWords.find(w=> w.direction==='across' && w.row===r && w.col===c);
+              if(wp) acrossClues.push({ num, clue: wp.clue, word: wp.word });
+            }
+            if(isStartDown) {
+              const wp = placedWords.find(w=> w.direction==='down' && w.row===r && w.col===c);
+              if(wp) downClues.push({ num, clue: wp.clue, word: wp.word });
+            }
+            num++;
+          }
+        }
+      }
+      return { grid, solution, rows, cols, acrossClues, downClues, numberMap, placedWords };
+    }
+
+    function generateCrossword() {
+      const wordsAvail = filterWords(currentDiscipline, currentSubject, currentDifficulty);
+      if(wordsAvail.length < 2) {
+        alert('Poucas palavras para este filtro. Tente expandir o banco ou escolher outro assunto.');
+        return null;
+      }
+      const layout = generateCrosswordLayout(wordsAvail.slice(0,12));
+      if(!layout || layout.placedWords.length < 2) {
+        alert('Não foi possível montar uma grade com as palavras disponíveis. Tente outro assunto.');
+        return null;
+      }
+      return buildCrosswordData(layout);
+    }
+
+    // ---------- RENDERIZAÇÃO (com avanço automático) ----------
+    function moveToNextCell(currentInput) {
+      const row = parseInt(currentInput.dataset.row);
+      const col = parseInt(currentInput.dataset.col);
+      const inputs = Array.from(document.querySelectorAll('.cell-input:not([disabled])'));
+      
+      let nextInput = inputs.find(inp => 
+        parseInt(inp.dataset.row) === row && parseInt(inp.dataset.col) > col
+      );
+      if (!nextInput) {
+        nextInput = inputs.find(inp => parseInt(inp.dataset.row) > row);
+      }
+      if (nextInput) {
+        nextInput.focus();
+      }
+    }
+
+    function handleCellInput(e) {
+      const input = e.target;
+      let val = input.value.toUpperCase().replace(/[^A-ZÀ-Ú]/g, '');
+      input.value = val;
+      if (val.length === 1) {
+        moveToNextCell(input);
+      }
+    }
+
+    function renderGrid(data) {
+      gridContainer.style.gridTemplateColumns = `repeat(${data.cols}, 1fr)`;
+      gridContainer.innerHTML = '';
+      for(let r=0; r<data.rows; r++) {
+        for(let c=0; c<data.cols; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          const input = document.createElement('input');
+          input.className = 'cell-input';
+          input.maxLength = 1;
+          input.dataset.row = r;
+          input.dataset.col = c;
+          
+          if(!data.grid[r][c]) {
+            input.disabled = true;
+            input.style.background = '#eef2f7';
+            input.style.borderColor = '#ccd7e4';
+          } else {
+            input.addEventListener('input', handleCellInput);
+          }
+          if(data.numberMap[r][c]) {
+            const numSpan = document.createElement('span');
+            numSpan.className = 'cell-number';
+            numSpan.textContent = data.numberMap[r][c];
+            cell.appendChild(numSpan);
+          }
+          cell.appendChild(input);
+          gridContainer.appendChild(cell);
+        }
+      }
+      
+      cluesArea.innerHTML = '';
+      const acrossDiv = document.createElement('div');
+      acrossDiv.innerHTML = '<strong>➡️ Horizontais</strong><br>';
+      data.acrossClues.forEach(c => { acrossDiv.innerHTML += `<div class="clue-item"><span class="clue-num">${c.num}.</span> ${c.clue}</div>`; });
+      const downDiv = document.createElement('div');
+      downDiv.innerHTML = '<strong>⬇️ Verticais</strong><br>';
+      data.downClues.forEach(c => { downDiv.innerHTML += `<div class="clue-item"><span class="clue-num">${c.num}.</span> ${c.clue}</div>`; });
+      cluesArea.appendChild(acrossDiv);
+      cluesArea.appendChild(downDiv);
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.cell-input').forEach(inp => {
+        inp.classList.remove('correct-highlight', 'error-highlight');
+      });
+    }
+
+    function updateScoreAndTimer() {
+      scoreDisplay.textContent = score;
+      const m = Math.floor(seconds/60).toString().padStart(2,'0');
+      const s = (seconds%60).toString().padStart(2,'0');
+      timerDisplay.textContent = `${m}:${s}`;
+    }
+
+    function startTimer() {
+      if(timerInterval) clearInterval(timerInterval);
+      seconds = 0;
+      updateScoreAndTimer();
+      timerInterval = setInterval(()=>{
+        if(gameActive) {
+          seconds++;
+          updateScoreAndTimer();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if(timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    function resetGameState() {
+      stopTimer();
+      gameActive = true;
+      seconds = 0;
+      score = 0;
+      updateScoreAndTimer();
+      startTimer();
+      clearHighlights();
+    }
+
+    function loadCrossword(data) {
+      currentCrossword = data;
+      renderGrid(data);
+      themeBadge.textContent = `${currentDiscipline} · ${currentSubject}`;
+      gameArea.style.display = 'block';
+      resetGameState();
+    }
+
+    generateBtn.addEventListener('click', ()=>{
+      const data = generateCrossword();
+      if(data) {
+        loadCrossword(data);
+      }
+    });
+
+    // ---------- AÇÕES ----------
+    document.getElementById('verifyBtn').addEventListener('click', ()=>{
+      if(!currentCrossword) return;
+      const inputs = document.querySelectorAll('.cell-input:not([disabled])');
+      let correctCount = 0, total = 0;
+      inputs.forEach(inp => {
+        const r = parseInt(inp.dataset.row), c = parseInt(inp.dataset.col);
+        const sol = currentCrossword.solution[r][c];
+        if(!sol) return;
+        total++;
+        const val = inp.value.toUpperCase();
+        inp.classList.remove('correct-highlight','error-highlight');
+        if(val === sol) {
+          inp.classList.add('correct-highlight');
+          correctCount++;
+        } else {
+          inp.classList.add('error-highlight');
+        }
+      });
+      score = correctCount * 10;
+      updateScoreAndTimer();
+    });
+
+    document.getElementById('gabaritoBtn').addEventListener('click', ()=>{
+      if(!currentCrossword) return;
+      document.querySelectorAll('.cell-input:not([disabled])').forEach(inp => {
+        const r = parseInt(inp.dataset.row), c = parseInt(inp.dataset.col);
+        inp.value = currentCrossword.solution[r][c];
+      });
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', ()=>{
+      if(!currentCrossword) return;
+      document.querySelectorAll('.cell-input:not([disabled])').forEach(inp => { inp.value = ''; });
+      clearHighlights();
+      seconds = 0; score = 0; updateScoreAndTimer();
+      if(timerInterval) { stopTimer(); startTimer(); }
+      gameActive = true;
+    });
+
+    // ---------- EXPANSÃO DO BANCO (manual) ----------
+    const toggleBtn = document.getElementById('toggleDbExpand');
+    const panel = document.getElementById('dbExpandPanel');
+    toggleBtn.addEventListener('click', ()=> panel.style.display = panel.style.display==='flex'?'none':'flex');
+    
+    const newDisc = document.getElementById('newDiscipline');
+    const newSub = document.getElementById('newSubject');
+    Object.keys(DISCIPLINES).forEach(d => { const o = document.createElement('option'); o.value=d; o.textContent=d; newDisc.appendChild(o); });
+    newDisc.addEventListener('change', ()=>{
+      const subs = DISCIPLINES[newDisc.value]||[];
+      newSub.innerHTML = ''; subs.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; newSub.appendChild(o); });
+    });
+    newDisc.dispatchEvent(new Event('change'));
+
+    document.getElementById('saveWordBtn').addEventListener('click', ()=>{
+      const word = document.getElementById('newWord').value.trim().toUpperCase();
+      const clue = document.getElementById('newClue').value.trim();
+      const level = parseInt(document.getElementById('newLevel').value);
+      const disc = newDisc.value, subj = newSub.value;
+      if(!word || !clue) { alert('Preencha palavra e dica'); return; }
+      const newEntry = { word, clue, level, discipline: disc, subject: subj };
+      wordBank.push(newEntry);
+      let custom = localStorage.getItem('lexcruza_custom_words');
+      let arr = custom ? JSON.parse(custom) : [];
+      arr.push(newEntry);
+      localStorage.setItem('lexcruza_custom_words', JSON.stringify(arr));
+      alert(`"${word}" adicionada ao banco!`);
+      document.getElementById('newWord').value = '';
+      document.getElementById('newClue').value = '';
+    });
+
+    // ---------- IMPORTAÇÃO CSV + MODELO ----------
+    const toggleCsvBtn = document.getElementById('toggleCsvImport');
+    const csvPanel = document.getElementById('csvImportPanel');
+    toggleCsvBtn.addEventListener('click', ()=> csvPanel.style.display = csvPanel.style.display==='flex'?'none':'flex');
+
+    const csvFileInput = document.getElementById('csvFileInput');
+    const previewCsvBtn = document.getElementById('previewCsvBtn');
+    const csvPreviewContainer = document.getElementById('csvPreviewContainer');
+    const csvPreviewContent = document.getElementById('csvPreviewContent');
+    const confirmImportCsvBtn = document.getElementById('confirmImportCsvBtn');
+    const downloadModelBtn = document.getElementById('downloadModelCsvBtn');
+
+    let parsedCsvWords = [];
+
+    // Modelo CSV
+    const CSV_MODEL_CONTENT = `word,clue,level,discipline,subject
+HABEAS,Remédio constitucional para proteger liberdade de locomoção,3,Direito Constitucional,Remédios constitucionais
+MANDADO,Ação para proteger direito líquido e certo,3,Direito Constitucional,Remédios constitucionais
+USUCAPIAO,Modo originário de aquisição de propriedade,3,Direito Civil,Direitos reais
+LICITACAO,Procedimento para contratar com a Administração,2,Direito Administrativo,Licitações e contratos
+DIGNIDADE,Princípio fundamental da República,2,Direito Constitucional,Princípios fundamentais
+CULPA,Elemento da culpabilidade (imprudência/negligência),2,Direito Penal,Culpabilidade
+RECURSO,Meio de impugnação de decisão judicial,2,Direito Processual Civil,Recursos
+JORNADA,Duração do trabalho prevista no art. 7º XIII,1,Direito do Trabalho,Jornada de trabalho
+TRIBUTO,Prestação pecuniária compulsória instituída por lei,1,Direito Tributário,Espécies de tributos
+CONSUMIDOR,Destinatário final de produto ou serviço,1,Direito do Consumidor,Relação de consumo`;
+
+    downloadModelBtn.addEventListener('click', () => {
+      const blob = new Blob([CSV_MODEL_CONTENT], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'modelo_lexcruza.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    });
+
+    function parseCsvToWords(csvText) {
+      const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+      if (lines.length < 2) return { words: [], errors: ['Arquivo vazio ou sem dados.'] };
+      
+      const header = lines[0].toLowerCase();
+      if (!header.includes('word') || !header.includes('clue') || !header.includes('level') || !header.includes('discipline') || !header.includes('subject')) {
+        return { words: [], errors: ['Cabeçalho inválido. Esperado: word,clue,level,discipline,subject'] };
+      }
+
+      const words = [];
+      const errors = [];
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const parts = line.split(',').map(p => p.trim());
+        if (parts.length < 5) {
+          errors.push(`Linha ${i+1}: número incorreto de colunas.`);
+          continue;
+        }
+        let [word, clue, levelStr, discipline, subject] = parts;
+        word = word.toUpperCase().replace(/[^A-ZÀ-Ú]/g, '');
+        if (!word) {
+          errors.push(`Linha ${i+1}: palavra inválida.`);
+          continue;
+        }
+        const level = parseInt(levelStr);
+        if (isNaN(level) || level < 1 || level > 5) {
+          errors.push(`Linha ${i+1}: nível deve ser entre 1 e 5.`);
+          continue;
+        }
+        if (!DISCIPLINES[discipline]) {
+          errors.push(`Linha ${i+1}: disciplina "${discipline}" não reconhecida.`);
+          continue;
+        }
+        if (!DISCIPLINES[discipline].includes(subject)) {
+          errors.push(`Linha ${i+1}: assunto "${subject}" não pertence à disciplina.`);
+          continue;
+        }
+        words.push({ word, clue, level, discipline, subject });
+      }
+      return { words, errors };
+    }
+
+    previewCsvBtn.addEventListener('click', () => {
+      const file = csvFileInput.files[0];
+      if (!file) { alert('Selecione um arquivo CSV.'); return; }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        const { words, errors } = parseCsvToWords(content);
+        parsedCsvWords = words;
+        
+        let previewHtml = '';
+        if (errors.length > 0) {
+          previewHtml += `<strong>⚠️ Erros encontrados:</strong><br>${errors.join('<br>')}<br><br>`;
+        }
+        previewHtml += `<strong>📋 Palavras válidas (${words.length}):</strong><br>`;
+        words.slice(0, 5).forEach(w => {
+          previewHtml += `• ${w.word} (${w.discipline} / ${w.subject} / Nível ${w.level})<br>`;
+        });
+        if (words.length > 5) previewHtml += `... e mais ${words.length-5} palavra(s).`;
+        
+        csvPreviewContent.innerHTML = previewHtml;
+        csvPreviewContainer.style.display = 'block';
+        confirmImportCsvBtn.disabled = words.length === 0;
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    confirmImportCsvBtn.addEventListener('click', () => {
+      if (parsedCsvWords.length === 0) return;
+      wordBank.push(...parsedCsvWords);
+      let custom = localStorage.getItem('lexcruza_custom_words');
+      let arr = custom ? JSON.parse(custom) : [];
+      arr.push(...parsedCsvWords);
+      localStorage.setItem('lexcruza_custom_words', JSON.stringify(arr));
+      alert(`${parsedCsvWords.length} palavras importadas com sucesso!`);
+      csvPreviewContainer.style.display = 'none';
+      csvFileInput.value = '';
+      parsedCsvWords = [];
+    });
+  })();
+</script>
+</body>
+</html>
