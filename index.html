@@ -1,1026 +1,1075 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
-  <title>LexCruza · Palavras Cruzadas Jurídicas</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+<meta charset="UTF-8">
+<!--
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  CRUZADAS JURÍDICAS — v4.0  (mobile-optimised, single-file)    │
+  │                                                                 │
+  │  Estratégias de teclado virtual:                                │
+  │  • Chrome Android: interactive-widget=resizes-content           │
+  │    → o browser encolhe o viewport quando o teclado abre.        │
+  │    → 100dvh automaticamente fica menor.                         │
+  │  • Safari iOS: não suporta o hint acima, mas expõe             │
+  │    window.visualViewport → atualizamos --vh via JS.             │
+  │  • position:sticky no cabeçalho (não fixed) → sem sobreposição. │
+  │  • Painel de dicas recolhe (.kbd-open) quando teclado abre.     │
+  │  • board-area usa flex:1 + overflow:auto → cresce/encolhe.      │
+  └─────────────────────────────────────────────────────────────────┘
+-->
+<meta name="viewport"
+  content="width=device-width,initial-scale=1,maximum-scale=1,
+           user-scalable=no,interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1018">
+<title>Cruzadas Jurídicas</title>
+<style>
+/* ══════════════════════════════════════════════════════════
+   DESIGN TOKENS
+══════════════════════════════════════════════════════════ */
+:root{
+  /* cores */
+  --bg:        #0d1018;
+  --s1:        #161b28;
+  --s2:        #1e2435;
+  --s3:        #252d42;
+  --bd:        rgba(255,255,255,.07);
+  --bd2:       rgba(255,255,255,.13);
+  --gold:      #c8a44a;
+  --gold-l:    #e6c46e;
+  --gold-d:    rgba(200,164,74,.14);
+  --gold-d2:   rgba(200,164,74,.26);
+  --txt:       #ede9e0;
+  --txt-m:     rgba(237,233,224,.50);
+  --txt-d:     rgba(237,233,224,.27);
+  --grn:       #46b87c;
+  --grn-bg:    rgba(70,184,124,.14);
+  --blu:       #5488ec;
+  --blu-bg:    rgba(84,136,236,.14);
+  --red:       #df5858;
+  --red-bg:    rgba(223,88,88,.14);
+  /* layout */
+  --r:         8px;
+  --r2:        13px;
+  --cell:      34px;
+  --cfs:       13px;
+  --gap:       2px;
+  /* altura dinâmica — sobrescrita via JS no iOS */
+  --vh:        1dvh;
+}
 
-    body {
-      font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
-      background: #f4f7fc;
-      color: #1e2b3c;
-      padding: 12px 8px 20px;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
+/* ══════════════════════════════════════════════════════════
+   RESET
+══════════════════════════════════════════════════════════ */
+*,*::before,*::after{
+  box-sizing:border-box;margin:0;padding:0;
+  -webkit-tap-highlight-color:transparent;
+}
+html{
+  /* dvh: exclui o teclado em Chrome/Android */
+  height:100dvh;
+  background:var(--bg);
+  /* impede bounce-scroll no iOS quando o teclado abre */
+  overscroll-behavior:none;
+}
+body{
+  height:100dvh;
+  overflow:hidden; /* sem scroll no body — cada área rola por conta */
+  background:var(--bg);
+  color:var(--txt);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  /* iOS: garante que o body não suba quando o teclado abre */
+  position:fixed;width:100%;
+}
 
-    .app-container {
-      max-width: 680px;
-      margin: 0 auto;
-      width: 100%;
-    }
+/* ══════════════════════════════════════════════════════════
+   INPUT OCULTO
+   • position:absolute (não fixed) evita saltos de scroll iOS.
+   • font-size >= 16px impede zoom automático iOS Safari.
+   • left:-9999px remove do fluxo sem usar display:none
+     (display:none impede foco em alguns browsers).
+══════════════════════════════════════════════════════════ */
+#HI{
+  position:absolute;left:-9999px;top:50%;
+  width:1px;height:1px;
+  opacity:0;pointer-events:none;
+  border:none;background:transparent;
+  color:transparent;caret-color:transparent;
+  font-size:16px;
+  /* iOS Safari precisa do transform para não mover o viewport */
+  transform:translateY(-50%);
+}
 
-    .header {
-      margin-bottom: 18px;
-    }
+/* ══════════════════════════════════════════════════════════
+   SCROLLBAR
+══════════════════════════════════════════════════════════ */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px}
 
-    h1 {
-      font-size: 1.9rem;
-      font-weight: 600;
-      letter-spacing: -0.5px;
-      color: #0b2b4a;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      border-left: 6px solid #9b7b3c;
-      padding-left: 16px;
-    }
+/* ══════════════════════════════════════════════════════════
+   TELA INICIAL (HOME)
+══════════════════════════════════════════════════════════ */
+#HS{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:var(--bg);z-index:10;
+  transition:opacity .22s ease,transform .22s ease;
+  will-change:opacity,transform;
+}
+#HS.off{opacity:0;pointer-events:none;transform:translateY(8px)}
 
-    .sub {
-      font-size: 0.9rem;
-      color: #3a5670;
-      margin-top: 4px;
-      padding-left: 22px;
-    }
+.h-hdr{
+  padding:2.8rem 1.5rem 1.8rem;text-align:center;
+  background:linear-gradient(180deg,rgba(200,164,74,.05) 0%,transparent 100%);
+  border-bottom:1px solid var(--bd);
+}
+.h-logo{
+  width:54px;height:54px;margin:0 auto 1rem;
+  background:var(--gold-d);
+  border:1px solid rgba(200,164,74,.38);
+  border-radius:var(--r2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;
+}
+.h-hdr h1{
+  font-family:Georgia,serif;font-size:26px;font-weight:700;
+  color:var(--txt);letter-spacing:-.4px;
+}
+.h-hdr p{font-size:13px;color:var(--txt-m);margin-top:5px}
+.h-body{padding:1.4rem;display:flex;flex-direction:column;gap:1.2rem;flex:1}
+.lbl{
+  font-size:11px;font-weight:600;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--gold);margin-bottom:7px;
+}
+.sel-w{position:relative}
+.sel-w::after{
+  content:'';position:absolute;right:13px;top:50%;
+  transform:translateY(-50%);
+  border:5px solid transparent;border-top-color:var(--txt-m);
+  border-bottom:none;pointer-events:none;
+}
+.sel-w select{
+  width:100%;appearance:none;
+  background:var(--s1);border:1px solid var(--bd2);
+  border-radius:var(--r);color:var(--txt);
+  font-family:inherit;font-size:15px;
+  padding:13px 38px 13px 14px;
+  cursor:pointer;outline:none;
+  transition:border-color .15s;
+}
+.sel-w select:focus{border-color:var(--gold)}
+.sel-w select option{background:#161b28}
+/* nível */
+.dg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.db{
+  aspect-ratio:1;border-radius:var(--r);
+  border:1px solid var(--bd2);background:var(--s1);
+  color:var(--txt-m);font-family:Georgia,serif;font-size:18px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;touch-action:manipulation;
+}
+.db.on{background:var(--gold-d2);border-color:var(--gold);color:var(--gold-l)}
+.dl{display:flex;justify-content:space-between;font-size:11px;color:var(--txt-d);margin-top:4px;padding:0 2px}
+/* botão gerar */
+.gbtn{
+  width:100%;padding:15px;border-radius:var(--r);border:none;
+  background:var(--gold);color:#0d1018;
+  font-family:inherit;font-size:15px;font-weight:600;
+  cursor:pointer;letter-spacing:.02em;
+  transition:all .14s;touch-action:manipulation;
+  margin-top:.2rem;
+}
+.gbtn:active{transform:scale(.97);background:var(--gold-l)}
+.gbtn:disabled{opacity:.4;cursor:not-allowed}
+.herr{
+  padding:11px 14px;border-radius:var(--r);
+  background:var(--red-bg);border:1px solid rgba(223,88,88,.28);
+  color:var(--red);font-size:13px;line-height:1.5;
+}
 
-    .selector-panel {
-      background: white;
-      border-radius: 28px;
-      padding: 20px 18px;
-      box-shadow: 0 8px 18px rgba(0, 20, 40, 0.08);
-      margin-bottom: 22px;
-      border: 1px solid #e6ecf3;
-    }
+/* ══════════════════════════════════════════════════════════
+   LOADING
+══════════════════════════════════════════════════════════ */
+#LS{
+  position:absolute;inset:0;z-index:20;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1.4rem;
+  background:var(--bg);
+  opacity:0;pointer-events:none;
+  transition:opacity .18s;
+}
+#LS.on{opacity:1;pointer-events:all}
+.ring{
+  width:50px;height:50px;
+  border:3px solid var(--bd);border-top-color:var(--gold);
+  border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#LS p{font-size:13px;color:var(--txt-m)}
 
-    .form-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
+/* ══════════════════════════════════════════════════════════
+   TELA DO JOGO
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+   Estrutura em coluna flex dentro de uma altura dinâmica.
 
-    label {
-      font-weight: 600;
-      font-size: 0.9rem;
-      color: #2c4b66;
-      letter-spacing: 0.3px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+   Altura da janela de jogo = --game-h (padrão: 100dvh).
+   Em iOS, JS atualiza --game-h = visualViewport.height + 'px'.
+   Em Chrome/Android, dvh encolhe automaticamente.
 
-    select, .difficulty-slider {
-      padding: 12px 16px;
-      border-radius: 20px;
-      border: 1.5px solid #d4dee8;
-      background: white;
-      font-size: 1rem;
-      font-weight: 500;
-      color: #0f2a3f;
-      outline: none;
-      transition: border 0.2s;
-      font-family: inherit;
-    }
+   Zonas:
+    [cabeçalho sticky   54px]
+    [word-bar           44px]   ← sempre visível
+    [win-banner         0/auto] ← aparece quando vence
+    [board-area         flex:1] ← cresce/encolhe
+    [clues-panel        ≤38dvh] ← recolhe com .kbd-open
+    [action-bar         52px]
+══════════════════════════════════════════════════════════ */
+#GS{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  /* --game-h: atualizado via JS no iOS; em Chrome dvh basta */
+  height:var(--game-h,100dvh);
+  overflow:hidden;
+  opacity:0;pointer-events:none;
+  transition:opacity .22s;
+  will-change:opacity;
+}
+#GS.on{opacity:1;pointer-events:all}
 
-    select:focus {
-      border-color: #9b7b3c;
-      box-shadow: 0 0 0 3px rgba(155, 123, 60, 0.15);
-    }
+/* ─── Cabeçalho ─── */
+.g-hdr{
+  flex-shrink:0;height:54px;
+  display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:var(--s1);border-bottom:1px solid var(--bd);
+  /* sticky: sem sobreposição, sem position:fixed */
+  position:sticky;top:0;z-index:30;
+}
+.bk{
+  width:36px;height:36px;flex-shrink:0;
+  border-radius:var(--r);border:1px solid var(--bd2);
+  background:transparent;color:var(--txt-m);font-size:19px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  touch-action:manipulation;
+}
+.gt{flex:1;min-width:0}
+.gt-t{
+  font-family:Georgia,serif;font-size:14px;font-weight:700;
+  color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.gt-m{font-size:11px;color:var(--txt-m)}
+.pp{
+  flex-shrink:0;padding:4px 10px;border-radius:20px;
+  background:var(--s2);font-size:12px;font-weight:600;
+  color:var(--txt-m);white-space:nowrap;transition:all .2s;
+}
+.pp.ok{background:var(--grn-bg);color:var(--grn)}
 
-    .difficulty-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+/* ─── Barra da palavra ativa ───
+   Sempre visível mesmo com teclado aberto.
+   Mostra número, seta de direção e definição.
+─── */
+.wb{
+  flex-shrink:0;min-height:44px;
+  display:flex;align-items:center;gap:9px;padding:6px 12px;
+  background:var(--gold-d);
+  border-bottom:1px solid rgba(200,164,74,.22);
+}
+.wb-n{font-size:13px;font-weight:700;color:var(--gold);min-width:26px;flex-shrink:0}
+.wb-d{font-size:13px;color:var(--txt);line-height:1.35;flex:1}
+.wb-c{
+  flex-shrink:0;width:30px;height:30px;
+  border-radius:var(--r);border:1px solid var(--bd2);
+  background:transparent;color:var(--txt-m);font-size:15px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  touch-action:manipulation;
+}
 
-    .difficulty-row span {
-      min-width: 90px;
-      font-weight: 600;
-      background: #eef3f9;
-      padding: 6px 12px;
-      border-radius: 40px;
-      text-align: center;
-      font-size: 0.9rem;
-    }
+/* ─── Banner de vitória ─── */
+.win{
+  display:none;flex-shrink:0;
+  margin:0 10px;padding:9px 14px;
+  background:var(--grn-bg);border:1px solid rgba(70,184,124,.3);
+  border-radius:var(--r);font-size:13px;font-weight:600;
+  color:var(--grn);text-align:center;
+}
 
-    input[type=range] {
-      flex: 1;
-      height: 6px;
-      border-radius: 10px;
-      background: #d9e2ec;
-    }
+/* ─── Área do tabuleiro ───
+   flex:1 → ocupa todo espaço restante.
+   overflow:auto → rola internamente (sem scroll horizontal).
+─── */
+.ba{
+  flex:1;
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:12px 10px;
+  background:var(--bg);
+}
+.board{display:inline-grid;gap:var(--gap);flex-shrink:0}
 
-    .btn-primary {
-      background: #1e3b5c;
-      color: white;
-      border: none;
-      padding: 16px 20px;
-      border-radius: 48px;
-      font-size: 1.2rem;
-      font-weight: 700;
-      box-shadow: 0 6px 12px rgba(0,35,70,0.15);
-      cursor: pointer;
-      transition: all 0.2s;
-      margin-top: 6px;
-      border: 1px solid #2c5778;
-      letter-spacing: 0.5px;
-    }
+/* ─── Células ─── */
+.cell{
+  width:var(--cell);height:var(--cell);
+  border-radius:4px;border:1px solid rgba(255,255,255,.09);
+  background:var(--s1);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+  font-size:var(--cfs);font-weight:700;
+  color:var(--txt);text-transform:uppercase;
+  cursor:pointer;user-select:none;touch-action:manipulation;
+  transition:border-color .08s,background .08s;
+}
+.cell:active:not(.emp){transform:scale(.88);transition:transform .06s}
+.cell.emp{background:transparent;border-color:transparent;cursor:default;pointer-events:none}
+.cell.hl {background:rgba(200,164,74,.11);border-color:rgba(200,164,74,.42)}
+.cell.ok {background:var(--grn-bg);border-color:rgba(70,184,124,.5);color:var(--grn)}
+.cell.cur{
+  border:2px solid var(--gold);
+  background:var(--gold-d2);
+  animation:pcur .2s ease-out;
+}
+.cell.cur.ok{border:2px solid var(--grn);background:rgba(70,184,124,.17)}
+.cell.ef{border-color:var(--red)!important;background:var(--red-bg)!important}
+@keyframes pcur{0%{transform:scale(1.12)}100%{transform:scale(1)}}
+.cn{position:absolute;top:1px;left:2px;font-size:7px;color:var(--txt-d);font-weight:600;line-height:1;pointer-events:none}
+.cl{pointer-events:none;line-height:1}
 
-    .btn-primary:hover {
-      background: #16344b;
-      transform: scale(0.99);
-    }
+/* ─── Painel de dicas ───
+   max-height = 38dvh quando visível.
+   Recolhe para 0 quando .kbd-open está no #GS.
+─── */
+.cp{
+  flex-shrink:0;
+  display:flex;flex-direction:column;
+  background:var(--s1);border-top:1px solid var(--bd);
+  max-height:38dvh;
+  transition:max-height .28s cubic-bezier(.4,0,.2,1),
+             opacity .28s ease;
+  overflow:hidden;
+}
+/* kbd-open: painel de dicas recolhe, board-area ganha o espaço */
+.kbd-open .cp{max-height:0;opacity:0;pointer-events:none}
 
-    .game-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 10px 5px 12px;
-    }
+.ct{flex-shrink:0;display:flex;border-bottom:1px solid var(--bd)}
+.tb{
+  flex:1;padding:10px 8px;
+  border:none;background:transparent;
+  color:var(--txt-m);font-family:inherit;font-size:12px;font-weight:600;
+  letter-spacing:.07em;text-transform:uppercase;
+  cursor:pointer;border-bottom:2px solid transparent;
+  transition:all .14s;touch-action:manipulation;
+}
+.tb.on{color:var(--gold);border-bottom-color:var(--gold)}
+.cl-list{
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  flex:1;padding:3px 0 6px;
+}
+.ci{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:8px 14px;cursor:pointer;touch-action:manipulation;
+  transition:background .09s;
+}
+.ci:active{background:var(--s2)}
+.ci.act{background:var(--blu-bg)}
+.ci.done{opacity:.36}
+.ci.done .ct2{text-decoration:line-through}
+.cn2{font-size:12px;font-weight:700;color:var(--gold);min-width:20px;padding-top:1px}
+.ci.act .cn2{color:var(--blu)}
+.ct2{font-size:13px;color:var(--txt);line-height:1.4}
 
-    .score-timer {
-      display: flex;
-      gap: 20px;
-      background: white;
-      padding: 8px 18px;
-      border-radius: 40px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.03);
-      font-weight: 600;
-      border: 1px solid #dee8f0;
-    }
+/* ─── Barra de ações ─── */
+.ab{
+  flex-shrink:0;display:flex;gap:8px;
+  padding:8px 11px;
+  background:var(--s1);border-top:1px solid var(--bd);
+  /* safe-area-inset para iPhone com home indicator */
+  padding-bottom:max(9px,env(safe-area-inset-bottom,9px));
+}
+.acb{
+  flex:1;padding:10px 5px;border-radius:var(--r);
+  border:1px solid var(--bd2);background:transparent;
+  color:var(--txt-m);font-family:inherit;font-size:12px;font-weight:600;
+  cursor:pointer;text-align:center;
+  transition:all .13s;touch-action:manipulation;
+}
+.acb:active{background:var(--s2)}
+.acb.p{background:var(--gold-d2);border-color:var(--gold);color:var(--gold-l)}
 
-    .badge {
-      background: #eef3f9;
-      padding: 5px 14px;
-      border-radius: 40px;
-      font-size: 0.9rem;
-    }
-
-    .crossword-wrapper {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      margin: 8px 0 16px;
-      padding: 6px 2px;
-      display: flex;
-      justify-content: center;
-    }
-
-    .crossword-grid {
-      display: inline-grid;
-      background: #ffffff;
-      border: 2px solid #b9cadb;
-      border-radius: 18px;
-      padding: 8px;
-      box-shadow: 0 8px 20px rgba(0,20,40,0.1);
-      grid-auto-rows: minmax(38px, auto);
-    }
-
-    .grid-cell {
-      width: 38px;
-      height: 38px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    .cell-input {
-      width: 100%;
-      height: 100%;
-      text-align: center;
-      font-size: 1.35rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      border: 1.5px solid #cddae6;
-      background: #fafcff;
-      border-radius: 8px;
-      color: #0b2b4a;
-      outline: none;
-      padding: 0;
-      font-family: 'Courier New', monospace;
-      caret-color: #9b7b3c;
-    }
-
-    .cell-input:focus {
-      border-color: #9b7b3c;
-      background: #fffaf0;
-      box-shadow: 0 0 0 3px rgba(155,123,60,0.2);
-    }
-
-    .cell-input.correct-highlight {
-      background: #d4edda;
-      border-color: #2c7a4a;
-    }
-
-    .cell-input.error-highlight {
-      background: #ffe1de;
-      border-color: #b34a3c;
-    }
-
-    .cell-number {
-      position: absolute;
-      top: 1px;
-      left: 2px;
-      font-size: 0.55rem;
-      font-weight: 700;
-      color: #5e6f82;
-      pointer-events: none;
-    }
-
-    .clues-container {
-      background: white;
-      border-radius: 24px;
-      padding: 16px 18px;
-      margin: 15px 0 12px;
-      box-shadow: 0 5px 12px rgba(0,0,0,0.03);
-      border: 1px solid #e1eaf1;
-    }
-
-    .clues-title {
-      font-weight: 700;
-      margin-bottom: 12px;
-      font-size: 1.1rem;
-      color: #1e3b5c;
-    }
-
-    .clue-list {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 12px;
-    }
-
-    .clue-item {
-      font-size: 0.85rem;
-      line-height: 1.4;
-    }
-
-    .clue-num {
-      font-weight: 800;
-      color: #9b7b3c;
-      margin-right: 6px;
-    }
-
-    .action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 10px 0 12px;
-      justify-content: center;
-    }
-
-    .btn {
-      background: white;
-      border: 1.5px solid #cbd8e6;
-      padding: 12px 16px;
-      border-radius: 40px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      color: #1e3b5c;
-      cursor: pointer;
-      flex: 1 0 120px;
-      transition: all 0.15s;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-    }
-
-    .btn:hover {
-      background: #e3ecf5;
-      border-color: #9b7b3c;
-    }
-
-    .btn.special {
-      background: #1e3b5c;
-      color: white;
-      border-color: #1e3b5c;
-    }
-
-    .expand-section {
-      margin-top: 24px;
-      background: #eef3f9;
-      border-radius: 24px;
-      padding: 16px;
-      font-size: 0.9rem;
-    }
-
-    .expand-btn {
-      background: none;
-      border: 1px dashed #5f7d9c;
-      padding: 8px 18px;
-      border-radius: 30px;
-      font-weight: 500;
-    }
-
-    .add-word-form, .csv-import-panel {
-      display: none;
-      margin-top: 15px;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .add-word-form input, .add-word-form select, .csv-import-panel input {
-      padding: 8px 12px;
-      border-radius: 20px;
-      border: 1px solid #bccfdf;
-      flex: 1 0 150px;
-    }
-
-    .csv-preview {
-      background: white;
-      border-radius: 16px;
-      padding: 12px;
-      font-size: 0.8rem;
-      max-height: 150px;
-      overflow: auto;
-      width: 100%;
-      border: 1px solid #cbd8e6;
-    }
-
-    .small-note {
-      font-size: 0.75rem;
-      color: #476481;
-      margin-top: 5px;
-    }
-
-    .csv-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    @media (max-width: 480px) {
-      .grid-cell {
-        width: 34px;
-        height: 34px;
-      }
-      .cell-input {
-        font-size: 1.2rem;
-      }
-      .clue-list {
-        grid-template-columns: 1fr;
-      }
-      h1 {
-        font-size: 1.6rem;
-      }
-    }
-  </style>
+/* ══════════════════════════════════════════════════════════
+   LANDSCAPE + TECLADO
+══════════════════════════════════════════════════════════ */
+@media(orientation:landscape)and(max-height:500px){
+  .cp{max-height:26dvh}
+  .kbd-open .cp{max-height:0}
+  .ba{padding:7px 8px}
+}
+</style>
 </head>
 <body>
-<div class="app-container">
-  <div class="header">
-    <h1>⚖️ LexCruza</h1>
-    <div class="sub">Palavras cruzadas para profissionais e estudantes do Direito</div>
+
+<!-- ══════════════ INPUT OCULTO ══════════════
+  • Captura teclado sem aparecer na tela
+  • font-size:16px impede zoom no iOS Safari
+  • position:absolute (não fixed) evita saltos de scroll
+════════════════════════════════════════════ -->
+<input id="HI" type="text"
+  inputmode="text"
+  autocomplete="off" autocorrect="off"
+  autocapitalize="characters"
+  spellcheck="false"
+  aria-hidden="true"
+  tabindex="-1">
+
+<!-- ══════════════ HOME ══════════════ -->
+<div id="HS">
+  <div class="h-hdr">
+    <div class="h-logo">⚖</div>
+    <h1>Cruzadas Jurídicas</h1>
+    <p>Pratique o vocabulário jurídico de forma interativa</p>
+  </div>
+  <div class="h-body">
+    <div>
+      <div class="lbl">Disciplina</div>
+      <div class="sel-w">
+        <select id="DS" onchange="updA()">
+          <option value="">— escolha —</option>
+          <option>Direito Constitucional</option>
+          <option>Direito Civil</option>
+          <option>Direito Penal</option>
+          <option>Direito Administrativo</option>
+          <option>Direito Processual Civil</option>
+          <option>Direito Processual Penal</option>
+          <option>Direito Tributário</option>
+          <option>Direito do Trabalho</option>
+          <option>Direito Empresarial</option>
+          <option>Direito Internacional</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <div class="lbl">Assunto</div>
+      <div class="sel-w">
+        <select id="AS"><option value="">— escolha a disciplina primeiro —</option></select>
+      </div>
+    </div>
+    <div>
+      <div class="lbl">Nível de dificuldade</div>
+      <div class="dg">
+        <button class="db on" data-d="1" onclick="sD(1)">1</button>
+        <button class="db"    data-d="2" onclick="sD(2)">2</button>
+        <button class="db"    data-d="3" onclick="sD(3)">3</button>
+        <button class="db"    data-d="4" onclick="sD(4)">4</button>
+        <button class="db"    data-d="5" onclick="sD(5)">5</button>
+      </div>
+      <div class="dl"><span>Básico</span><span>Avançado</span></div>
+    </div>
+    <button class="gbtn" onclick="start()">Gerar palavras cruzadas</button>
+    <div id="HE"></div>
+  </div>
+</div>
+
+<!-- ══════════════ LOADING ══════════════ -->
+<div id="LS">
+  <div class="ring"></div>
+  <p>Montando o tabuleiro…</p>
+</div>
+
+<!-- ══════════════ JOGO ══════════════ -->
+<div id="GS">
+  <!-- cabeçalho sticky: não usa position:fixed, evita sobreposição -->
+  <div class="g-hdr">
+    <button class="bk" onclick="goHome()">←</button>
+    <div class="gt">
+      <div class="gt-t" id="GT">—</div>
+      <div class="gt-m" id="GM">—</div>
+    </div>
+    <div class="pp" id="PP">0/0</div>
   </div>
 
-  <div class="selector-panel">
-    <div class="form-grid">
-      <div class="field">
-        <label>📚 Disciplina</label>
-        <select id="disciplineSelect" aria-label="Disciplina jurídica"></select>
-      </div>
-      <div class="field">
-        <label>📌 Assunto</label>
-        <select id="subjectSelect" aria-label="Assunto específico"></select>
-      </div>
-      <div class="field">
-        <label>📊 Nível de dificuldade <span id="difficultyLabel">3 - Técnico</span></label>
-        <div class="difficulty-row">
-          <span id="difficultyValueDisplay">Nível 3</span>
-          <input type="range" id="difficultySlider" min="1" max="5" value="3" step="1">
-        </div>
-        <div class="small-note">1: básico · 5: altamente técnico (OAB/concursos)</div>
-      </div>
-      <button class="btn-primary" id="generateBtn">🔍 Gerar Palavras Cruzadas</button>
-    </div>
+  <!-- barra da palavra ativa: sempre visível mesmo com teclado -->
+  <div class="wb" id="WB">
+    <span class="wb-n" id="WBN">—</span>
+    <span class="wb-d" id="WBD">Toque em uma célula para começar</span>
+    <button class="wb-c" onclick="ctrA()" title="Centralizar palavra">◎</button>
   </div>
 
-  <div id="gameArea" style="display: none;">
-    <div class="game-header">
-      <div class="score-timer">
-        <span>🏆 <span id="scoreDisplay">0</span> pts</span>
-        <span>⏱️ <span id="timerDisplay">00:00</span></span>
-      </div>
-      <div class="badge" id="themeBadge">Constitucional</div>
-    </div>
+  <div class="win" id="WIN">🎉 Parabéns! Palavras cruzadas completas!</div>
 
-    <div class="crossword-wrapper">
-      <div id="crosswordGrid" class="crossword-grid"></div>
-    </div>
+  <!-- grade: flex:1, rola internamente -->
+  <div class="ba" id="BA"></div>
 
-    <div class="clues-container">
-      <div class="clues-title">🗂️ Dicas</div>
-      <div id="cluesArea" class="clue-list"></div>
+  <!-- painel de dicas: recolhe quando teclado abre -->
+  <div class="cp" id="CP">
+    <div class="ct">
+      <button class="tb on" id="TH" onclick="sTab('H')">Horizontais</button>
+      <button class="tb"    id="TV" onclick="sTab('V')">Verticais</button>
     </div>
-
-    <div class="action-bar">
-      <button class="btn" id="verifyBtn">✅ Verificar</button>
-      <button class="btn" id="gabaritoBtn">🔎 Gabarito</button>
-      <button class="btn special" id="restartBtn">🔄 Reiniciar</button>
-    </div>
+    <div class="cl-list" id="CL"></div>
   </div>
 
-  <div class="expand-section">
-    <button class="expand-btn" id="toggleDbExpand">➕ Expandir banco de palavras (local)</button>
-    <div id="dbExpandPanel" class="add-word-form">
-      <select id="newDiscipline" style="flex:2"></select>
-      <select id="newSubject" style="flex:2"></select>
-      <input type="text" id="newWord" placeholder="Palavra (ex: HABEAS)" maxlength="20">
-      <input type="text" id="newClue" placeholder="Dica (ex: Remédio constitucional)">
-      <select id="newLevel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
-      <button id="saveWordBtn" class="btn" style="flex:0.5;">Salvar</button>
-      <small class="small-note" style="width:100%">As palavras adicionadas ficam salvas no navegador.</small>
-    </div>
-
-    <button class="expand-btn" id="toggleCsvImport" style="margin-top:12px;">📂 Importar palavras via CSV</button>
-    <div id="csvImportPanel" class="csv-import-panel">
-      <div class="csv-actions">
-        <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" style="flex:2;">
-        <button id="previewCsvBtn" class="btn">🔎 Pré-visualizar</button>
-        <button id="downloadModelCsvBtn" class="btn" style="background:#e9f0fa;">📥 Baixar modelo</button>
-      </div>
-      <div id="csvPreviewContainer" class="csv-preview" style="display:none;">
-        <div id="csvPreviewContent"></div>
-        <button id="confirmImportCsvBtn" class="btn special" style="margin-top:8px;">✅ Confirmar importação</button>
-        <small class="small-note">Formato esperado: word,clue,level,discipline,subject (com cabeçalho)</small>
-      </div>
-      <small class="small-note" style="width:100%">Use o botão "Baixar modelo" para obter um arquivo CSV de exemplo.</small>
-    </div>
+  <!-- ações -->
+  <div class="ab">
+    <button class="acb"   onclick="goHome()">Novo</button>
+    <button class="acb"   onclick="rev()">Revelar</button>
+    <button class="acb p" onclick="chk()">Verificar</button>
   </div>
 </div>
 
 <script>
-  (function(){
-    "use strict";
+/* ══════════════════════════════════════════════════════════
+   BANCO DE PALAVRAS (injetado aqui pelo build script)
+══════════════════════════════════════════════════════════ */
+const BANCO={
+"Direito Constitucional":{
+"Direitos Fundamentais":[{p:"HABEAS",d:"Remédio constitucional que protege a liberdade de locomoção"},{p:"MANDADO",d:"Ordem judicial como o de segurança ou de injunção"},{p:"DIGNIDADE",d:"Fundamento da República que protege o valor intrínseco da pessoa"},{p:"IGUALDADE",d:"Princípio que veda discriminações arbitrárias"},{p:"LIBERDADE",d:"Direito de agir sem coerção ilegítima do Estado"},{p:"INVIOLAVEL",d:"Adjetivo que qualifica direitos imunes à interferência estatal"},{p:"REMEDIO",d:"Instrumento jurídico-constitucional de tutela de direitos"},{p:"CLAUSULA",d:"Dispositivo fundamental que não admite abolição por emenda"}],
+"Controle de Constitucionalidade":[{p:"ADIN",d:"Ação direta que impugna lei ou ato normativo federal ou estadual"},{p:"DIFUSO",d:"Controle exercido por qualquer juiz no caso concreto"},{p:"CONCENTRADO",d:"Controle exercido exclusivamente pelo STF em abstrato"},{p:"PARAMETRO",d:"Norma constitucional usada como referência no controle"},{p:"EFICACIA",d:"Aptidão da norma para produzir seus efeitos jurídicos"},{p:"CAUTELAR",d:"Medida liminar suspensiva em ação de controle abstrato"},{p:"MODULACAO",d:"Técnica que limita os efeitos temporais da decisão"},{p:"INCONSTITUCIONAL",d:"Qualidade do ato que viola a Constituição"}],
+"Garantias Individuais":[{p:"SIGILOS",d:"Proteção à inviolabilidade de comunicações e dados"},{p:"CONTRADITORIO",d:"Garantia de ciência e resposta sobre os atos processuais"},{p:"PRIVACIDADE",d:"Direito à intimidade e à vida privada"},{p:"PRESUNCAO",d:"Estado de inocência do acusado antes do trânsito em julgado"},{p:"ASSISTENCIA",d:"Direito à defesa técnica garantida pelo Estado"},{p:"EXTRADITAR",d:"Entregar pessoa a outro Estado para ser processada"},{p:"AMPLA",d:"Qualidade da defesa que permite todos os meios legais"},{p:"INVIOLABILIDADE",d:"Proteção absoluta de correspondências e domicílio"}],
+"Organização do Estado":[{p:"FEDERACAO",d:"Forma de Estado com distribuição de competências entre entes"},{p:"MUNICIPIO",d:"Ente federativo com autonomia política e administrativa"},{p:"CONGRESSO",d:"Órgão bicameral do Poder Legislativo Federal"},{p:"EXECUTIVO",d:"Poder responsável pela administração do Estado"},{p:"JUDICIARIO",d:"Poder responsável pela aplicação da lei ao caso concreto"},{p:"AUTONOMIA",d:"Capacidade dos entes federativos de se autogovernar"},{p:"COMPETENCIA",d:"Atribuição constitucional para legislar ou administrar"},{p:"BICAMERAL",d:"Congresso composto por Senado e Câmara dos Deputados"}],
+"Poder Constituinte":[{p:"ORIGINARIO",d:"Poder que cria nova Constituição ilimitado e incondicionado"},{p:"DERIVADO",d:"Poder reformador instituído pela própria Constituição"},{p:"EMENDA",d:"Instrumento formal de alteração da Constituição"},{p:"RIGIDA",d:"Constituição que exige processo agravado de reforma"},{p:"LEGITIMIDADE",d:"Fundamento democrático do poder constituinte"},{p:"REVISAO",d:"Procedimento extraordinário de reforma constitucional global"},{p:"TITULARIDADE",d:"Atributo do povo como detentor do poder constituinte"},{p:"CLAUSULA",d:"Dispositivo que não pode ser abolido por emenda"}],
+"Processo Legislativo":[{p:"PROJETO",d:"Proposição legislativa ainda não aprovada"},{p:"SANCAO",d:"Ato do Presidente que transforma projeto em lei"},{p:"VETO",d:"Recusa presidencial à conversão do projeto em lei"},{p:"EMENDA",d:"Modificação introduzida no texto de projeto de lei"},{p:"MEDIDA",d:"Instrumento normativo provisório com força de lei"},{p:"INICIATIVA",d:"Competência para apresentar projetos de lei"},{p:"QUORUM",d:"Número mínimo de parlamentares para votação"},{p:"PROMULGACAO",d:"Ato que declara a existência e validade da lei"}],
+"Ordem Econômica":[{p:"LIVRE",d:"Adjetivo que qualifica a iniciativa econômica privada"},{p:"MONOPOLIO",d:"Domínio exclusivo de mercado por um agente econômico"},{p:"CONCORRENCIA",d:"Disputa entre agentes econômicos no mercado"},{p:"SOBERANIA",d:"Princípio que fundamenta a ordem econômica nacional"},{p:"FUNCAO",d:"Destinação social exigida da propriedade"},{p:"INTERVENCAO",d:"Atuação do Estado no domínio econômico privado"},{p:"EXPLORACAO",d:"Atividade econômica desenvolvida pelo Estado ou particular"},{p:"DEFESA",d:"Proteção ao consumidor como princípio da ordem econômica"}]},
+"Direito Civil":{
+"Responsabilidade Civil":[{p:"NEXO",d:"Vínculo de causalidade entre conduta e dano"},{p:"DANO",d:"Prejuízo material ou moral sofrido pela vítima"},{p:"CULPA",d:"Elemento subjetivo: negligência imprudência ou imperícia"},{p:"ILICITO",d:"Ato contrário ao direito que gera obrigação de indenizar"},{p:"INDENIZAR",d:"Obrigação de reparar o prejuízo causado a outrem"},{p:"SOLIDARIA",d:"Modalidade em que todos os coobrigados respondem integralmente"},{p:"OBJETIVA",d:"Modalidade que prescinde de culpa para gerar responsabilidade"},{p:"CAUSALIDADE",d:"Relação entre a causa e o efeito danoso"}],
+"Direito de Família":[{p:"CASAMENTO",d:"Negócio jurídico que constitui a família pelo vínculo conjugal"},{p:"DIVORCIO",d:"Dissolução do vínculo matrimonial"},{p:"ALIMENTOS",d:"Prestação pecuniária devida entre parentes ou cônjuges"},{p:"TUTELA",d:"Encargo legal conferido para proteger menor sem pais"},{p:"ADOCAO",d:"Ato jurídico que cria vínculo de filiação civil"},{p:"REGIME",d:"Regras que regem a comunicação patrimonial entre cônjuges"},{p:"FILIACAO",d:"Relação jurídica entre pais e filhos"},{p:"GUARDA",d:"Poder-dever de ter o filho sob cuidado e companhia"}],
+"Direito das Sucessões":[{p:"HERANCA",d:"Conjunto de bens direitos e deveres transmitidos por morte"},{p:"TESTAMENTO",d:"Negócio jurídico unilateral de disposição de bens para após a morte"},{p:"HERDEIRO",d:"Pessoa que sucede o falecido na universalidade da herança"},{p:"LEGATARIO",d:"Beneficiário de bem determinado por testamento"},{p:"INVENTARIO",d:"Processo para apurar e partilhar herança"},{p:"LEGITIMA",d:"Metade dos bens reservada obrigatoriamente aos herdeiros necessários"},{p:"PARTILHA",d:"Divisão dos bens entre os herdeiros"},{p:"VOCACAO",d:"Chamamento à herança segundo a ordem legal de sucessão"}],
+"Negócio Jurídico":[{p:"SIMULACAO",d:"Vício que torna o negócio nulo por aparência enganosa"},{p:"DOLO",d:"Artifício malicioso que induz a parte a celebrar negócio prejudicial"},{p:"COACAO",d:"Vício que contamina a vontade por ameaça injusta e grave"},{p:"NULIDADE",d:"Sanção que priva o negócio jurídico de seus efeitos"},{p:"ANULAVEL",d:"Negócio que pode ser invalidado por iniciativa do interessado"},{p:"CONDICAO",d:"Evento futuro e incerto que subordina a eficácia do negócio"},{p:"PRESCRICAO",d:"Extinção da pretensão pelo decurso do prazo legal"},{p:"VALIDADE",d:"Requisito do negócio: agente capaz objeto lícito e forma"}],
+"Direito das Obrigações":[{p:"CREDITOR",d:"Sujeito ativo da relação obrigacional"},{p:"DEVEDOR",d:"Sujeito passivo que deve cumprir a prestação"},{p:"PRESTACAO",d:"Objeto da obrigação: dar fazer ou não fazer"},{p:"MORA",d:"Retardo culposo no cumprimento da obrigação"},{p:"NOVACAO",d:"Extinção de obrigação pela criação de outra em seu lugar"},{p:"CESSAO",d:"Transferência de crédito ou débito a terceiro"},{p:"SOLIDARIA",d:"Obrigação em que qualquer devedor responde pelo total"},{p:"INADIMPLEMENTO",d:"Descumprimento total ou parcial da obrigação"}],
+"Contratos em Espécie":[{p:"LOCACAO",d:"Contrato pelo qual alguém cede uso de coisa mediante remuneração"},{p:"DOACAO",d:"Contrato pelo qual alguém transfere bem por liberalidade"},{p:"MANDATO",d:"Contrato pelo qual alguém confere poderes para agir em seu nome"},{p:"DEPOSITO",d:"Contrato pelo qual alguém guarda coisa alheia"},{p:"FIANCA",d:"Garantia pessoal prestada por terceiro em favor do devedor"},{p:"PERMUTA",d:"Contrato de troca de bens entre as partes"},{p:"COMPRA",d:"Contrato translativo de propriedade mediante preço"},{p:"MÚTUO",d:"Contrato de empréstimo de coisa fungível"}],
+"Direito das Coisas":[{p:"POSSE",d:"Poder de fato exercido sobre coisa com intenção de dono"},{p:"PROPRIEDADE",d:"Direito real mais amplo: usar gozar dispor e reaver"},{p:"USUCAPIAO",d:"Aquisição de propriedade pelo exercício prolongado da posse"},{p:"SERVIDAO",d:"Direito real que onera prédio serviente em benefício do dominante"},{p:"HIPOTECA",d:"Garantia real sobre imóvel sem perda da posse"},{p:"PENHOR",d:"Garantia real sobre bem móvel com transferência da posse"},{p:"ALIENACAO",d:"Ato de transferir a propriedade de bem a outrem"},{p:"DOMINIO",d:"Titularidade plena sobre coisa corpórea"}]},
+"Direito Penal":{
+"Teoria do Crime":[{p:"DOLO",d:"Vontade consciente de praticar o tipo penal"},{p:"CULPA",d:"Violação do dever de cuidado sem intenção de delinquir"},{p:"TIPICIDADE",d:"Adequação da conduta ao modelo descrito na lei penal"},{p:"ILICITUDE",d:"Contrariedade da conduta à ordem jurídica"},{p:"CULPABILIDADE",d:"Juízo de reprovação pessoal sobre o agente da conduta típica"},{p:"IMPUTAVEL",d:"Agente com capacidade de entender e querer a conduta criminosa"},{p:"TENTATIVA",d:"Início de execução de crime que não se consuma por razões alheias"},{p:"NEXO",d:"Relação de causalidade entre conduta e resultado"}],
+"Crimes contra a Pessoa":[{p:"HOMICIDIO",d:"Crime de matar alguém dolosa ou culposamente"},{p:"LESAO",d:"Crime de ofender a integridade corporal de outrem"},{p:"INJURIA",d:"Crime contra a honra que ofende a dignidade da vítima"},{p:"CALÚNIA",d:"Crime de imputar falsamente fato definido como crime"},{p:"DIFAMACAO",d:"Crime de imputar fato ofensivo à reputação de alguém"},{p:"AMEACA",d:"Crime de prometer mal injusto à vítima"},{p:"SEQUESTRO",d:"Crime de privar alguém de sua liberdade de locomoção"},{p:"ABORTO",d:"Crime de interrupção da gravidez sem autorização legal"}],
+"Crimes contra o Patrimônio":[{p:"FURTO",d:"Subtração de coisa alheia móvel sem violência ou grave ameaça"},{p:"ROUBO",d:"Subtração de coisa alheia com violência ou grave ameaça"},{p:"ESTELIONATO",d:"Obtenção de vantagem ilícita mediante fraude"},{p:"EXTORSAO",d:"Constrangimento ilegal para obtenção de vantagem"},{p:"RECEPTACAO",d:"Crime de adquirir coisa obtida mediante crime"},{p:"DANO",d:"Destruição ou deterioração de coisa alheia"},{p:"PECULATO",d:"Apropriação de dinheiro público por funcionário"},{p:"EVASAO",d:"Fuga de estabelecimento penal"}],
+"Punibilidade e Extinção":[{p:"PRESCRICAO",d:"Perda do direito de punir pelo decurso do tempo"},{p:"ANISTIA",d:"Extinção da punibilidade por lei que apaga o fato criminoso"},{p:"GRACA",d:"Perdão individual concedido pelo Presidente da República"},{p:"INDULTO",d:"Perdão coletivo concedido por decreto presidencial"},{p:"PEREMPÇÃO",d:"Extinção da ação penal privada por inércia do querelante"},{p:"DECADENCIA",d:"Perda do direito de queixa ou representação pelo prazo"},{p:"ABOLICAO",d:"Extinção da punibilidade pela supressão da figura criminosa"},{p:"RETROATIVA",d:"Aplicação de lei mais benéfica ao fato anteriormente praticado"}],
+"Crimes contra a Administração":[{p:"PECULATO",d:"Apropriação de bem público por servidor em razão do cargo"},{p:"CONCUSSAO",d:"Exigência de vantagem indevida por funcionário público"},{p:"CORRUPCAO",d:"Solicitação ou aceitação de vantagem indevida por servidor"},{p:"PREVARICACAO",d:"Retardar ou deixar de praticar ato de ofício por interesse próprio"},{p:"DESVIO",d:"Uso indevido de bem público em proveito próprio"},{p:"ABUSO",d:"Exercício de poder além dos limites da competência"},{p:"IMPROBIDADE",d:"Conduta desonesta do agente público que lesiona o erário"},{p:"ADVOCACIA",d:"Crime de patrocinar interesse privado perante Administração"}],
+"Lei de Drogas":[{p:"TRAFICO",d:"Crime de vender transportar ou fornecer drogas ilícitas"},{p:"ASSOCIACAO",d:"Crime de integrar organização para o tráfico de drogas"},{p:"PORTE",d:"Crime de trazer consigo droga para uso pessoal"},{p:"LAVAGEM",d:"Ocultação de bens oriundos do tráfico de entorpecentes"},{p:"APREENSAO",d:"Tomada de posse de droga pela autoridade policial"},{p:"REGIME",d:"Conjunto de regras aplicáveis ao cumprimento da pena"},{p:"REDUCAO",d:"Diminuição de pena para réu primário colaborador"},{p:"TRAFICANTE",d:"Agente que pratica o crime de tráfico de entorpecentes"}],
+"Crimes Ambientais":[{p:"POLUICAO",d:"Crime de causar degradação da qualidade ambiental"},{p:"FAUNA",d:"Conjunto de animais protegidos pela lei ambiental"},{p:"FLORA",d:"Conjunto de plantas protegidas pela legislação ambiental"},{p:"LICENCA",d:"Autorização ambiental exigida para atividades poluidoras"},{p:"EMBARGO",d:"Medida administrativa que paralisa obra irregular"},{p:"RESERVA",d:"Área protegida destinada à preservação ambiental"},{p:"INFRACAO",d:"Violação de norma ambiental sujeita a sanção administrativa"},{p:"DESMATAMENTO",d:"Corte não autorizado de vegetação nativa"}]},
+"Direito Administrativo":{
+"Ato Administrativo":[{p:"DISCRICIONARIO",d:"Ato em que a Administração dispõe de margem de escolha"},{p:"VINCULADO",d:"Ato em que a lei não deixa opção ao administrador"},{p:"MOTIVO",d:"Situação de fato e de direito que fundamenta o ato"},{p:"COMPETENCIA",d:"Poder legal do agente para praticar o ato"},{p:"REVOGACAO",d:"Retirada do ato por conveniência e oportunidade"},{p:"ANULACAO",d:"Retirada do ato por vício de legalidade"},{p:"OBJETO",d:"Efeito jurídico imediato que o ato produz"},{p:"FORMA",d:"Modo pelo qual o ato se exterioriza"}],
+"Licitações e Contratos":[{p:"PREGAO",d:"Modalidade licitatória para bens e serviços comuns"},{p:"CONCORRENCIA",d:"Modalidade para contratos de maior valor"},{p:"EDITAL",d:"Instrumento convocatório que estabelece as regras da licitação"},{p:"HABILITACAO",d:"Verificação das condições jurídicas e técnicas do licitante"},{p:"PROPOSTA",d:"Oferta formulada pelo licitante em resposta ao edital"},{p:"ADJUDICACAO",d:"Ato que atribui ao vencedor o objeto da licitação"},{p:"HOMOLOGACAO",d:"Ato que confirma a regularidade do procedimento licitatório"},{p:"DISPENSA",d:"Hipótese legal em que a licitação é afastada"}],
+"Serviços Públicos":[{p:"CONCESSAO",d:"Delegação da prestação de serviço público a particular"},{p:"PERMISSAO",d:"Delegação precária de serviço público a particular"},{p:"TARIFA",d:"Remuneração paga pelo usuário ao concessionário"},{p:"CONTINUIDADE",d:"Princípio que veda a interrupção do serviço público essencial"},{p:"MODICIDADE",d:"Princípio que exige preços acessíveis ao usuário"},{p:"REGULACAO",d:"Intervenção estatal sobre as atividades das concessionárias"},{p:"UNIVERSALIDADE",d:"Princípio que garante acesso a todos os cidadãos"},{p:"RESCISAO",d:"Extinção antecipada do contrato de concessão"}],
+"Poderes da Administração":[{p:"DISCIPLINAR",d:"Poder para punir servidores e contratados"},{p:"REGULAMENTAR",d:"Poder de editar normas para execução das leis"},{p:"HIERARQUIA",d:"Poder de supervisão e controle entre órgãos"},{p:"POLICIA",d:"Poder de restringir direitos individuais em prol do coletivo"},{p:"AUTOTUTELA",d:"Poder de a Administração rever seus próprios atos"},{p:"AVOCACAO",d:"Chamamento de competência de subordinado pelo superior"},{p:"DELEGACAO",d:"Transferência de competência a órgão ou agente inferior"},{p:"VINCULACAO",d:"Sujeição estrita da Administração à lei"}],
+"Improbidade Administrativa":[{p:"DOLO",d:"Elemento subjetivo exigido para configurar improbidade"},{p:"ENRIQUECIMENTO",d:"Ilícito que consiste em auferir vantagem indevida pelo cargo"},{p:"LESAO",d:"Dano ao erário causado por ação ou omissão dolosa"},{p:"SANCAO",d:"Consequência jurídica aplicada ao agente ímprobo"},{p:"PRESCRICAO",d:"Prazo para ajuizamento da ação de improbidade"},{p:"RESSARCIMENTO",d:"Obrigação de devolver o que foi desviado do erário"},{p:"SUSPENSAO",d:"Sanção de impedimento temporário dos direitos políticos"},{p:"PRINCIPIOS",d:"Atos que violam deveres de honestidade e lealdade"}],
+"Bens Públicos":[{p:"DOMINICAL",d:"Bem público disponível sem afetação especial"},{p:"INALIENAVEL",d:"Qualidade do bem público não passível de venda"},{p:"AFETACAO",d:"Destinação do bem a finalidade pública"},{p:"DESAFETACAO",d:"Retirada da destinação pública do bem"},{p:"IMPENHORAVEL",d:"Qualidade do bem público imune à constrição judicial"},{p:"USO",d:"Bem público afetado ao uso direto da coletividade"},{p:"ESPECIAL",d:"Bem público afetado a serviço ou estabelecimento público"},{p:"PRESCRICAO",d:"Instituto cujo prazo não corre contra os bens públicos"}],
+"Responsabilidade do Estado":[{p:"OBJETIVA",d:"Responsabilidade independente de culpa do agente público"},{p:"RISCO",d:"Teoria que fundamenta a responsabilidade objetiva estatal"},{p:"INDENIZACAO",d:"Reparação pecuniária pelo dano causado pelo Estado"},{p:"REGRESSO",d:"Ação do Estado contra o agente culposo"},{p:"NEXO",d:"Relação de causalidade entre a ação estatal e o dano"},{p:"FORTUITO",d:"Evento imprevisível que exclui a responsabilidade do Estado"},{p:"DANO",d:"Prejuízo sofrido pelo particular em razão da atuação estatal"},{p:"CONSENTIMENTO",d:"Excludente de responsabilidade pela culpa da própria vítima"}]},
+"Direito Tributário":{
+"Princípios Tributários":[{p:"LEGALIDADE",d:"Exige que tributo seja instituído por lei"},{p:"ISONOMIA",d:"Tratamento igual para contribuintes em situação equivalente"},{p:"ANTERIORIDADE",d:"Veda cobrar tributo no mesmo exercício de sua criação"},{p:"NOVENTENA",d:"Prazo mínimo entre publicação da lei e cobrança do tributo"},{p:"CAPACIDADE",d:"Princípio que liga a exação à aptidão econômica do contribuinte"},{p:"IMUNIDADE",d:"Exclusão constitucional da competência tributária"},{p:"PROGRESSIVO",d:"Alíquota que aumenta proporcionalmente à base de cálculo"},{p:"VEDACAO",d:"Proibição constitucional de tributação com efeito de confisco"}],
+"Obrigação Tributária":[{p:"FATO",d:"Evento previsto em lei que dá nascimento ao tributo"},{p:"SUJEITO",d:"Polo da relação jurídico-tributária: ativo ou passivo"},{p:"BASE",d:"Grandeza sobre a qual incide a alíquota do tributo"},{p:"ALIQUOTA",d:"Percentual ou valor fixo aplicado sobre a base de cálculo"},{p:"PRINCIPAL",d:"Obrigação tributária de pagar o tributo ou penalidade"},{p:"ACESSORIA",d:"Obrigação de fazer ou não fazer prevista em lei tributária"},{p:"SOLIDARIA",d:"Modalidade em que coobrigados respondem pelo total do débito"},{p:"SUBSTITUICAO",d:"Técnica de atribuir a terceiro a responsabilidade pelo tributo"}],
+"Crédito Tributário":[{p:"LANCAMENTO",d:"Ato administrativo que constitui o crédito tributário"},{p:"DECADENCIA",d:"Extinção do direito de lançar pelo decurso do prazo"},{p:"PRESCRICAO",d:"Extinção da ação de cobrança do crédito tributário"},{p:"MORATORIA",d:"Prorrogação do prazo de pagamento do crédito tributário"},{p:"PARCELAMENTO",d:"Pagamento do débito tributário em prestações"},{p:"COMPENSACAO",d:"Extinção do crédito mediante encontro de contas"},{p:"REMISSAO",d:"Perdão legal do crédito tributário"},{p:"TRANSACAO",d:"Concessão mútua para extinguir litígio tributário"}],
+"Impostos Federais":[{p:"IRPF",d:"Imposto federal sobre a renda das pessoas físicas"},{p:"IRPJ",d:"Imposto federal sobre o lucro das empresas"},{p:"IPI",d:"Imposto sobre produtos industrializados"},{p:"IOF",d:"Imposto sobre operações financeiras"},{p:"ITR",d:"Imposto territorial rural"},{p:"COFINS",d:"Contribuição para financiamento da seguridade social"},{p:"CIDE",d:"Contribuição de intervenção no domínio econômico"},{p:"CSLL",d:"Contribuição social sobre o lucro líquido das empresas"}],
+"Impostos Estaduais":[{p:"ICMS",d:"Imposto sobre circulação de mercadorias e serviços"},{p:"IPVA",d:"Imposto sobre propriedade de veículos automotores"},{p:"ITCMD",d:"Imposto sobre transmissão causa mortis e doação"},{p:"SELETIVO",d:"Característica do ICMS que varia conforme a essencialidade"},{p:"MONOFASICO",d:"Tributação concentrada em uma única etapa da cadeia"},{p:"SUBSTITUICAO",d:"Técnica de recolhimento antecipado do ICMS por responsável"},{p:"DIFERENCIAL",d:"DIFAL: diferença de alíquota entre estados nas operações"},{p:"RECUPERACAO",d:"Direito ao creditamento do ICMS nas operações anteriores"}],
+"Impostos Municipais":[{p:"ISS",d:"Imposto sobre serviços de qualquer natureza"},{p:"IPTU",d:"Imposto sobre a propriedade predial e territorial urbana"},{p:"ITBI",d:"Imposto sobre transmissão de bens imóveis inter vivos"},{p:"PROGRESSIVO",d:"Alíquota do IPTU que aumenta conforme o valor do imóvel"},{p:"CADASTRO",d:"Registro imobiliário que serve de base para o lançamento do IPTU"},{p:"CONTRIBUINTE",d:"Proprietário do imóvel obrigado ao recolhimento do IPTU"},{p:"FATO",d:"Evento que faz nascer a obrigação de pagar o ISS"},{p:"LOCAL",d:"Município onde o serviço é considerado prestado para fins do ISS"}],
+"Processo Tributário":[{p:"EMBARGO",d:"Recurso oponível à execução fiscal para discutir a dívida"},{p:"EXECUCAO",d:"Processo judicial para cobrança da dívida ativa tributária"},{p:"CERTIDAO",d:"Documento que comprova situação fiscal do contribuinte"},{p:"IMPUGNACAO",d:"Defesa administrativa contra o auto de infração"},{p:"RECURSO",d:"Meio de impugnar decisão no processo administrativo"},{p:"CARF",d:"Conselho administrativo de recursos fiscais federais"},{p:"TRANSITO",d:"Momento em que a decisão administrativa se torna definitiva"},{p:"REDIRECIONAMENTO",d:"Inclusão de sócio no polo passivo da execução fiscal"}]},
+"Direito do Trabalho":{
+"Contrato de Trabalho":[{p:"SUBORDINACAO",d:"Vínculo de dependência jurídica do empregado ao empregador"},{p:"ONEROSIDADE",d:"Característica contratual de remuneração pelo trabalho prestado"},{p:"PESSOALIDADE",d:"O empregado não pode ser substituído por terceiro sem anuência"},{p:"HABITUALIDADE",d:"Prestação de serviços de forma não eventual"},{p:"AUTONOMO",d:"Trabalhador sem vínculo empregatício"},{p:"TERCEIRIZACAO",d:"Delegação de atividade a empresa interposta"},{p:"PEJOTIZACAO",d:"Contratação irregular de empregado como pessoa jurídica"},{p:"CONTRATO",d:"Acordo tácito ou expresso que estabelece o vínculo de trabalho"}],
+"Jornada e Salário":[{p:"HORAS",d:"Período trabalhado além da jornada normal"},{p:"SALARIO",d:"Contraprestação devida ao empregado pelo trabalho"},{p:"PISO",d:"Valor mínimo de remuneração por categoria profissional"},{p:"ADICIONAL",d:"Parcela remuneratória por condição especial de trabalho"},{p:"INTERVALO",d:"Pausa obrigatória durante ou entre jornadas de trabalho"},{p:"NOTURNO",d:"Trabalho realizado entre 22h e 5h com adicional de 20%"},{p:"INSALUBRIDADE",d:"Adicional por exposição a agentes nocivos à saúde"},{p:"PERICULOSIDADE",d:"Adicional por trabalho em condições de risco elevado"}],
+"Rescisão Contratual":[{p:"AVISO",d:"Comunicação prévia da rescisão com antecedência mínima legal"},{p:"FGTS",d:"Fundo de garantia do tempo de serviço"},{p:"JUSTA",d:"Causa que permite rescisão sem ônus ao empregador"},{p:"DISPENSA",d:"Término do contrato por iniciativa do empregador"},{p:"DEMISSAO",d:"Pedido de desligamento por iniciativa do empregado"},{p:"INDENIZACAO",d:"Parcela devida pela extinção antecipada do contrato a prazo"},{p:"VERBAS",d:"Parcelas rescisórias devidas na extinção do contrato"},{p:"RESCISAO",d:"Extinção do contrato de trabalho"}],
+"Direito Coletivo":[{p:"SINDICATO",d:"Entidade de representação coletiva de trabalhadores ou empregadores"},{p:"GREVE",d:"Paralisação coletiva do trabalho como instrumento de pressão"},{p:"NEGOCIACAO",d:"Tratativa entre sindicatos para celebrar convenção ou acordo"},{p:"CONVENCAO",d:"Norma coletiva entre sindicatos de trabalhadores e empregadores"},{p:"ACORDO",d:"Norma coletiva entre sindicato de trabalhadores e empresa"},{p:"LOCKOUT",d:"Paralisação patronal das atividades da empresa"},{p:"CATEGORIA",d:"Agrupamento de trabalhadores com identidade de atividade"},{p:"ASSEMBLEIA",d:"Reunião dos trabalhadores para deliberação sobre interesses coletivos"}],
+"Segurança do Trabalho":[{p:"PCMSO",d:"Programa de controle médico de saúde ocupacional"},{p:"PPRA",d:"Programa de prevenção de riscos ambientais"},{p:"EPI",d:"Equipamento de proteção individual fornecido pelo empregador"},{p:"CIPA",d:"Comissão interna de prevenção de acidentes"},{p:"ACIDENTE",d:"Evento súbito que ocorre no trabalho causando lesão"},{p:"ERGONOMIA",d:"Ciência da adaptação do trabalho ao trabalhador"},{p:"NEXO",d:"Relação entre o trabalho e a doença ou acidente"},{p:"DOENCA",d:"Enfermidade resultante das condições do trabalho"}],
+"Processo do Trabalho":[{p:"RECLAMACAO",d:"Petição inicial da ação trabalhista"},{p:"AUDIENCIA",d:"Sessão perante o juiz para tentativa de conciliação e instrução"},{p:"EXECUCAO",d:"Fase de cumprimento forçado da sentença"},{p:"RECURSO",d:"Meio de impugnar decisão no processo trabalhista"},{p:"PRESCRICAO",d:"Prazo de dois anos após a extinção do contrato para ajuizar ação"},{p:"HOMOLOGACAO",d:"Ato judicial que confere eficácia a acordo extrajudicial"},{p:"LIQUIDACAO",d:"Fase de apuração do quantum debeatur na execução trabalhista"},{p:"JULGAMENTO",d:"Decisão final do juiz sobre o mérito da reclamação"}],
+"CLT Geral":[{p:"EMPREGADO",d:"Pessoa física que presta serviços sob dependência e remuneração"},{p:"EMPREGADOR",d:"Empresa ou pessoa que contrata empregados"},{p:"CARTEIRA",d:"Documento que formaliza o vínculo empregatício"},{p:"FERIAS",d:"Descanso anual remunerado do empregado"},{p:"DECIMO",d:"Gratificação natalina paga em duas parcelas"},{p:"REPOUSO",d:"Folga semanal obrigatória preferencialmente aos domingos"},{p:"ESTABILIDADE",d:"Garantia de emprego temporária ou definitiva prevista em lei"},{p:"CONTRATO",d:"Acordo tácito ou expresso que estabelece o vínculo de trabalho"}]},
+"Direito Processual Civil":{
+"Princípios Processuais":[{p:"CONTRADITORIO",d:"Garantia de ciência e resposta sobre todos os atos processuais"},{p:"INQUISITIVO",d:"Princípio que atribui ao juiz poderes de iniciativa probatória"},{p:"DISPOSITIVO",d:"Princípio segundo o qual cabe às partes impulsionar o processo"},{p:"PUBLICIDADE",d:"Princípio que torna os atos processuais acessíveis ao público"},{p:"ECONOMIA",d:"Princípio que busca o máximo resultado com mínimo de atos"},{p:"IGUALDADE",d:"Tratamento isonômico das partes no processo"},{p:"CELERIDADE",d:"Garantia constitucional de duração razoável do processo"},{p:"AMPLA",d:"Defesa que permite todos os meios legais para resistir à pretensão"}],
+"Competência":[{p:"TERRITORIAL",d:"Competência determinada pelo lugar em que ocorreu o fato"},{p:"FUNCIONAL",d:"Competência em razão da função exercida pelo órgão"},{p:"ABSOLUTA",d:"Competência que não pode ser modificada pelas partes"},{p:"RELATIVA",d:"Competência que pode ser prorrogada por inércia ou acordo"},{p:"DECLINACAO",d:"Ato pelo qual o juiz remete o processo ao juízo competente"},{p:"CONEXAO",d:"Ligação entre causas pelo pedido ou causa de pedir"},{p:"CONTINENCIA",d:"Relação entre causas em que uma abrange a outra"},{p:"PRORROGACAO",d:"Ampliação da competência relativa por inércia da parte"}],
+"Tutelas Provisórias":[{p:"CAUTELAR",d:"Tutela que assegura a utilidade do processo principal"},{p:"ANTECIPADA",d:"Tutela que adianta os efeitos da tutela definitiva"},{p:"EVIDENCIA",d:"Tutela concedida quando a prova é robusta e o direito manifesto"},{p:"URGENCIA",d:"Tutela concedida para evitar dano irreparável"},{p:"LIMINAR",d:"Medida provisória concedida inaudita altera parte"},{p:"FUMUS",d:"Aparência do bom direito exigida para tutelas de urgência"},{p:"PERICULUM",d:"Risco de dano irreparável exigido para tutelas de urgência"},{p:"CONTRACAUTELA",d:"Caução prestada para garantir possível dano pela tutela provisória"}],
+"Recursos":[{p:"APELACAO",d:"Recurso contra sentença para tribunal de segundo grau"},{p:"AGRAVO",d:"Recurso contra decisão interlocutória"},{p:"EMBARGOS",d:"Recurso para esclarecer omissão obscuridade ou contradição"},{p:"ESPECIAL",d:"Recurso ao STJ por violação de lei federal"},{p:"EXTRAORDINARIO",d:"Recurso ao STF por violação da Constituição"},{p:"PREPARO",d:"Recolhimento de custas como requisito de admissibilidade"},{p:"EFEITO",d:"Consequência do recurso: devolutivo ou suspensivo"},{p:"SUCUMBENCIA",d:"Critério que determina quem suporta as custas processuais"}],
+"Execução Civil":[{p:"PENHORA",d:"Constrição judicial sobre bens do executado"},{p:"ARRESTO",d:"Medida cautelar de apreensão de bem do devedor"},{p:"HASTA",d:"Leilão judicial de bem penhorado"},{p:"EXPROPRIACAO",d:"Retirada forçada do bem do devedor para satisfazer o credor"},{p:"IMPENHORAVEL",d:"Bem que a lei protege de constrição judicial"},{p:"TITULO",d:"Documento que habilita o credor a promover a execução"},{p:"PRECATORIO",d:"Requisição de pagamento de dívida judicial pelo Estado"},{p:"CUMPRIMENTO",d:"Fase em que a sentença condenatória é efetivada"}],
+"Procedimentos Especiais":[{p:"INVENTARIO",d:"Processo para apurar e partilhar herança"},{p:"USUCAPIAO",d:"Ação para declarar aquisição de propriedade pela posse"},{p:"CONSIGNACAO",d:"Ação para depósito judicial de prestação devida"},{p:"MONITORIA",d:"Procedimento para cobrança com base em prova escrita"},{p:"POSSESSORIA",d:"Ação para proteção da posse"},{p:"DEMARCACAO",d:"Ação para fixar os limites entre imóveis confinantes"},{p:"NUNCIACAO",d:"Ação para embargar obra prejudicial ao vizinho"},{p:"DIVISAO",d:"Ação para extinguir o condomínio de imóvel indivisível"}],
+"Ação Civil Pública":[{p:"LEGITIMIDADE",d:"Atribuição para ajuizar a ação civil pública"},{p:"DIFUSO",d:"Interesse transindividual indivisível de titulares indeterminados"},{p:"COLETIVO",d:"Interesse de grupo determinado ligado por relação jurídica base"},{p:"MINISTERIO",d:"Órgão com legitimidade prioritária para a ação civil pública"},{p:"INDENIZACAO",d:"Reparação pecuniária pelo dano ao interesse metaindividual"},{p:"TUTELA",d:"Prestação jurisdicional voltada à proteção de interesses coletivos"},{p:"COMPROMISSO",d:"Ajustamento de conduta como solução extrajudicial"},{p:"INQUÉRITO",d:"Procedimento preparatório de investigação civil"}]},
+"Direito Processual Penal":{
+"Inquérito Policial":[{p:"INQUISITIVO",d:"Característica do inquérito: sem contraditório pleno"},{p:"SIGILOSO",d:"Característica que permite restrição de acesso ao inquérito"},{p:"DELEGADO",d:"Autoridade policial que preside o inquérito"},{p:"INDICIAMENTO",d:"Ato que formaliza a suspeita sobre o investigado"},{p:"RELATORIO",d:"Peça conclusiva do inquérito elaborada pelo delegado"},{p:"ARQUIVAMENTO",d:"Encerramento do inquérito por falta de justa causa"},{p:"PRAZO",d:"Tempo máximo para conclusão do inquérito policial"},{p:"PORTARIA",d:"Ato que instaura o inquérito de ofício pela autoridade policial"}],
+"Ação Penal":[{p:"PUBLICA",d:"Ação penal de titularidade do Ministério Público"},{p:"PRIVADA",d:"Ação penal de titularidade da vítima ou seu representante"},{p:"DENUNCIA",d:"Peça inaugural da ação penal pública"},{p:"QUEIXA",d:"Peça inaugural da ação penal privada"},{p:"DECADENCIA",d:"Perda do direito de queixa pelo prazo de seis meses"},{p:"PEREMPÇÃO",d:"Extinção da punibilidade por inércia do querelante"},{p:"JUSTA",d:"Conjunto de indícios que autorizam o recebimento da denúncia"},{p:"RECEBIMENTO",d:"Ato judicial que admite a peça acusatória e inicia o processo"}],
+"Prisão e Liberdade":[{p:"FLAGRANTE",d:"Prisão de quem está cometendo ou acabou de cometer crime"},{p:"PREVENTIVA",d:"Prisão cautelar para garantir a instrução ou a ordem pública"},{p:"TEMPORARIA",d:"Prisão cautelar com prazo fixo para crimes graves"},{p:"RELAXAMENTO",d:"Liberdade concedida quando a prisão é ilegal"},{p:"HABEAS",d:"Remédio constitucional para tutelar a liberdade de locomoção"},{p:"AUDIENCIA",d:"Sessão de custódia obrigatória após prisão em flagrante"},{p:"LIBERDADE",d:"Direito de locomoção protegido pelo habeas corpus"},{p:"FIAN",d:"Garantia real ou pessoal para obter liberdade provisória"}],
+"Provas":[{p:"LICITA",d:"Prova obtida sem violação de direitos fundamentais"},{p:"ILICITA",d:"Prova obtida com violação de direitos constitucionais"},{p:"PERICIA",d:"Exame técnico realizado por especialista sobre fatos relevantes"},{p:"TESTEMUNHA",d:"Pessoa que depõe sobre fatos de que tem conhecimento"},{p:"CONFISSAO",d:"Declaração do acusado admitindo sua participação no crime"},{p:"INTERCEPTACAO",d:"Captação autorizada de comunicações telefônicas"},{p:"DOCUMENTO",d:"Prova escrita ou registrada sobre os fatos da causa"},{p:"CADEIA",d:"Controle de custódia que assegura a autenticidade da prova"}],
+"Procedimentos":[{p:"ORDINARIO",d:"Procedimento para crimes com pena máxima acima de quatro anos"},{p:"SUMARIO",d:"Procedimento para crimes com pena entre dois e quatro anos"},{p:"JURI",d:"Tribunal popular para crimes dolosos contra a vida"},{p:"ABSOLVICAO",d:"Decisão que declara o réu inocente ou isento de pena"},{p:"CONDENACAO",d:"Sentença que impõe pena ao acusado"},{p:"INSTRUCAO",d:"Fase processual destinada à colheita de provas"},{p:"ALEGACOES",d:"Manifestação das partes ao final da instrução processual"},{p:"SUMARISSIMO",d:"Procedimento do juizado especial para infrações de menor potencial"}],
+"Nulidades":[{p:"ABSOLUTA",d:"Nulidade que pode ser declarada de ofício em qualquer tempo"},{p:"RELATIVA",d:"Nulidade que deve ser alegada no momento oportuno"},{p:"PREJUIZO",d:"Elemento necessário para o reconhecimento da nulidade"},{p:"CONVALIDACAO",d:"Aproveitamento do ato irregular que não causou prejuízo"},{p:"PRECLUSAO",d:"Perda da faculdade de arguir a nulidade pelo decurso do prazo"},{p:"SANEAMENTO",d:"Correção de vícios processuais antes da sentença"},{p:"QUERELA",d:"Ação autônoma para desconstituir sentença transitada em julgado"},{p:"REVISAO",d:"Ação para rever sentença penal condenatória transitada em julgado"}],
+"Recursos Penais":[{p:"APELACAO",d:"Recurso contra sentença definitiva ou com força de definitiva"},{p:"RESE",d:"Recurso em sentido estrito contra decisões interlocutórias"},{p:"EMBARGOS",d:"Recurso para sanar obscuridade omissão ou contradição"},{p:"ESPECIAL",d:"Recurso ao STJ por violação de norma federal penal"},{p:"EXTRAORDINARIO",d:"Recurso ao STF por violação de norma constitucional"},{p:"REVISAO",d:"Ação rescisória penal cabível após o trânsito em julgado"},{p:"HABEAS",d:"Recurso constitucional para tutelar a liberdade de locomoção"},{p:"EFEITO",d:"Consequência do recurso: devolutivo suspensivo ou extensivo"}]},
+"Direito Empresarial":{
+"Teoria da Empresa":[{p:"EMPRESARIO",d:"Quem exerce profissionalmente atividade econômica organizada"},{p:"ESTABELECIMENTO",d:"Conjunto de bens organizado para o exercício da empresa"},{p:"AVIAMENTO",d:"Aptidão do estabelecimento de gerar lucro"},{p:"REGISTRO",d:"Obrigação do empresário de inscrever-se na Junta Comercial"},{p:"FUNDO",d:"Conjunto de elementos corpóreos e incorpóreos da empresa"},{p:"NOME",d:"Designação sob a qual o empresário atua no mercado"},{p:"PREPOSTOS",d:"Auxiliares do empresário que atuam em seu nome"},{p:"INSUMOS",d:"Elementos materiais utilizados na atividade empresarial"}],
+"Falência e Recuperação":[{p:"INSOLVENCIA",d:"Estado patrimonial de incapacidade de honrar obrigações"},{p:"RECUPERACAO",d:"Processo que visa manter a empresa em dificuldade"},{p:"FALENCIA",d:"Processo de liquidação do patrimônio do devedor insolvente"},{p:"CREDORES",d:"Titulares de créditos habilitados no processo concursal"},{p:"MASSA",d:"Conjunto de bens e direitos do falido"},{p:"ADMINISTRADOR",d:"Gestor nomeado pelo juiz para conduzir a massa falida"},{p:"HABILITACAO",d:"Pedido de inclusão de crédito no processo de falência"},{p:"PLANO",d:"Documento com as medidas para superação da crise empresarial"}],
+"Títulos de Crédito":[{p:"CAMBIAL",d:"Relativo à letra de câmbio como título de crédito"},{p:"NOTA",d:"Título de crédito emitido pelo próprio devedor"},{p:"CHEQUE",d:"Ordem de pagamento à vista contra instituição financeira"},{p:"ENDOSSO",d:"Transferência de título de crédito por assinatura no verso"},{p:"AVAL",d:"Garantia cambiária prestada por terceiro ao título"},{p:"ACEITE",d:"Concordância do sacado com a ordem de pagamento"},{p:"PROTESTO",d:"Ato formal que comprova o não pagamento do título"},{p:"PRESCRICAO",d:"Perda da ação cambiária pelo decurso do prazo legal"}],
+"Sociedades Empresárias":[{p:"LIMITADA",d:"Sociedade em que a responsabilidade é limitada ao capital social"},{p:"ANONIMA",d:"Sociedade cujo capital é dividido em ações"},{p:"QUOTAS",d:"Frações do capital social na sociedade limitada"},{p:"ACOES",d:"Frações do capital social na sociedade anônima"},{p:"CONTRATO",d:"Ato constitutivo da sociedade limitada"},{p:"ESTATUTO",d:"Ato constitutivo da sociedade anônima"},{p:"SOCIO",d:"Integrante da sociedade com direitos e obrigações"},{p:"DISSOLUCAO",d:"Encerramento da atividade societária"}],
+"Direito do Consumidor":[{p:"VULNERAVEL",d:"Condição presumida do consumidor na relação de consumo"},{p:"FORNECEDOR",d:"Quem oferece produtos ou serviços no mercado"},{p:"VICIO",d:"Defeito que torna o produto ou serviço impróprio ao uso"},{p:"DEFEITO",d:"Falta de segurança que causa dano ao consumidor"},{p:"ARREPENDIMENTO",d:"Direito de desistir da compra realizada fora do estabelecimento"},{p:"OFERTA",d:"Proposta ao consumidor que vincula o fornecedor"},{p:"PRAZO",d:"Período para reclamação de vício do produto ou serviço"},{p:"PRATICAS",d:"Condutas abusivas do fornecedor vedadas pelo CDC"}],
+"Contratos Empresariais":[{p:"FRANQUIA",d:"Contrato de cessão de marca e sistema de negócio"},{p:"LEASING",d:"Arrendamento mercantil com opção de compra"},{p:"CONSORCIO",d:"Grupo de pessoas para aquisição de bens de forma programada"},{p:"DISTRIBUICAO",d:"Contrato pelo qual distribuidor revende produtos do fabricante"},{p:"AGENCIA",d:"Contrato pelo qual agente promove negócios em nome de outrem"},{p:"ALIENACAO",d:"Transferência fiduciária de bem como garantia de crédito"},{p:"PARCERIA",d:"Contrato associativo para exploração de atividade comum"},{p:"FATURIZACAO",d:"Contrato pelo qual empresa antecipa créditos a receber"}],
+"Propriedade Industrial":[{p:"PATENTE",d:"Título que confere exclusividade sobre invenção ou modelo"},{p:"MARCA",d:"Sinal distintivo de produtos ou serviços"},{p:"REGISTRO",d:"Ato do INPI que confere proteção à propriedade industrial"},{p:"INVENCAO",d:"Criação nova com aplicação industrial protegida por patente"},{p:"VIOLACAO",d:"Uso não autorizado de direito de propriedade industrial"},{p:"LICENCA",d:"Autorização para uso de marca ou patente por terceiro"},{p:"MODELO",d:"Objeto ou parte de objeto de forma tridimensional protegível"},{p:"INPI",d:"Órgão federal responsável pelo registro da propriedade industrial"}]},
+"Direito Internacional":{
+"Fontes do DI":[{p:"TRATADO",d:"Acordo internacional celebrado entre sujeitos de Direito Internacional"},{p:"COSTUME",d:"Prática geral aceita como direito entre os Estados"},{p:"PRINCIPIO",d:"Norma geral que fundamenta o Direito Internacional"},{p:"DOUTRINA",d:"Ensinamentos dos publicistas reconhecidos como fonte auxiliar"},{p:"DECISAO",d:"Jurisprudência internacional como fonte auxiliar do DI"},{p:"EQUIDADE",d:"Critério de justiça aplicado subsidiariamente pelo juiz internacional"},{p:"JUS",d:"Norma imperativa de Direito Internacional de caráter inderrogável"},{p:"ANALOGIA",d:"Método de integração de lacunas no Direito Internacional"}],
+"Tratados Internacionais":[{p:"RATIFICACAO",d:"Ato pelo qual o Estado confirma sua adesão ao tratado"},{p:"RESERVA",d:"Declaração que exclui ou modifica cláusula do tratado"},{p:"VIGENCIA",d:"Momento a partir do qual o tratado produz efeitos"},{p:"DENUNCIA",d:"Retirada unilateral de Estado de tratado internacional"},{p:"DEPOSITARIO",d:"Estado ou organização que guarda o instrumento original"},{p:"PACTA",d:"Princípio que obriga o cumprimento dos tratados"},{p:"EMENDA",d:"Modificação formal de cláusula de tratado internacional"},{p:"ADESAO",d:"Ato de Estado não signatário de se tornar parte em tratado"}],
+"Sujeitos do DI":[{p:"ESTADO",d:"Sujeito primário e pleno do Direito Internacional"},{p:"ORGANIZACAO",d:"Pessoa jurídica internacional criada por tratado entre Estados"},{p:"INDIVIDUO",d:"Sujeito secundário com capacidade limitada no DI"},{p:"SOBERANIA",d:"Atributo essencial do Estado no plano internacional"},{p:"RECONHECIMENTO",d:"Ato pelo qual sujeitos de DI aceitam a personalidade de outro"},{p:"IMUNIDADE",d:"Proteção do Estado estrangeiro à jurisdição do foro"},{p:"BELIGERANTE",d:"Grupo armado reconhecido como sujeito temporário de DI"},{p:"SANTA",d:"Sujeito especial do DI a Santa Sé com estatuto singular"}],
+"Solução de Controvérsias":[{p:"ARBITRAGEM",d:"Solução de controvérsias por árbitro escolhido pelas partes"},{p:"MEDIACAO",d:"Intervenção de terceiro para facilitar negociação entre partes"},{p:"CONCILIACAO",d:"Processo em que terceiro propõe solução às partes"},{p:"NEGOCIACAO",d:"Solução direta entre os Estados sem intervenção de terceiro"},{p:"TIJ",d:"Tribunal Internacional de Justiça com sede em Haia"},{p:"LAUDO",d:"Decisão final proferida pelo árbitro internacional"},{p:"CONTENCIOSA",d:"Jurisdição do TIJ para resolver litígios entre Estados"},{p:"CONSULTIVA",d:"Competência do TIJ para emitir opiniões a órgãos da ONU"}],
+"Dir. Internacional Humanitário":[{p:"COMBATENTE",d:"Membro de forças armadas autorizado a participar das hostilidades"},{p:"CIVIL",d:"Pessoa protegida das hostilidades no DIH"},{p:"PROPORCIONALIDADE",d:"Princípio que limita danos colaterais no conflito armado"},{p:"DISTINÇÃO",d:"Princípio que separa combatentes de civis no DIH"},{p:"NEUTRALIDADE",d:"Status de Estado que não participa do conflito armado"},{p:"GENEBRA",d:"Convenções que formam a base do Direito Internacional Humanitário"},{p:"HAIA",d:"Conjunto de normas que regula os meios e métodos de guerra"},{p:"PRISIONEIRO",d:"Combatente capturado com direito à proteção convencional"}],
+"Organizações Internacionais":[{p:"ONU",d:"Organização das Nações Unidas com sede em Nova York"},{p:"CONSELHO",d:"Órgão executivo da ONU com poder de veto"},{p:"ASSEMBLEIA",d:"Órgão plenário da ONU com representação de todos os membros"},{p:"SECRETARIO",d:"Chefe administrativo da ONU"},{p:"VETO",d:"Poder de bloqueio dos membros permanentes do Conselho de Segurança"},{p:"MANDATO",d:"Autorização do Conselho para missão de paz"},{p:"ESPECIALIZADAS",d:"Agências da ONU com competência técnica setorial"},{p:"RESOLUCAO",d:"Decisão formal adotada pelos órgãos de organização internacional"}],
+"Direito Internacional Privado":[{p:"DOMICILIO",d:"Critério de conexão baseado na residência habitual da pessoa"},{p:"NACIONALIDADE",d:"Vínculo jurídico-político entre indivíduo e Estado"},{p:"LEX",d:"Expressão latina que indica a lei aplicável ao caso"},{p:"REENVIO",d:"Fenômeno em que a norma de conflito indica lei que reenvia"},{p:"QUALIFICACAO",d:"Processo de enquadramento do fato na categoria jurídica adequada"},{p:"ORDEM",d:"Cláusula que impede aplicação de lei estrangeira contrária ao foro"},{p:"HOMOLOGACAO",d:"Reconhecimento de sentença estrangeira pelo STJ"},{p:"RECIPROCIDADE",d:"Condição de aplicação de lei estrangeira segundo tratamento equivalente"}]}
+};
 
-    // ---------- BANCO DE DADOS JURÍDICO (EXPANDIDO) ----------
-    const DISCIPLINES = {
-      "Direito Constitucional": ["Princípios fundamentais","Direitos e garantias fundamentais","Controle de constitucionalidade","Organização do Estado","Organização dos Poderes","Processo legislativo","Remédios constitucionais"],
-      "Direito Administrativo": ["Atos administrativos","Poderes administrativos","Licitações e contratos","Agentes públicos","Responsabilidade civil do Estado","Serviços públicos","Improbidade administrativa"],
-      "Direito Civil": ["Parte geral","Obrigações","Contratos","Responsabilidade civil","Direitos reais","Direito de família","Direito das sucessões"],
-      "Direito Processual Civil": ["Jurisdição e competência","Partes e procuradores","Atos processuais","Processo de conhecimento","Tutelas provisórias","Recursos","Execução"],
-      "Direito Penal": ["Teoria do crime","Tipicidade","Ilicitude","Culpabilidade","Concurso de pessoas","Penas","Extinção da punibilidade"],
-      "Direito Processual Penal": ["Inquérito policial","Ação penal","Provas","Prisões e medidas cautelares","Procedimentos","Recursos","Nulidades"],
-      "Direito do Trabalho": ["Relação de emprego","Contrato de trabalho","Jornada de trabalho","Remuneração","Rescisão","Direitos trabalhistas","Segurança e medicina do trabalho"],
-      "Direito Processual do Trabalho": ["Justiça do Trabalho","Reclamação trabalhista","Audiência","Provas","Recursos","Execução trabalhista"],
-      "Direito Tributário": ["Sistema tributário nacional","Espécies de tributos","Obrigação tributária","Crédito tributário","Lançamento","Prescrição e decadência","Imunidades e isenções"],
-      "Direito Empresarial": ["Empresário","Sociedade empresária","Títulos de crédito","Recuperação judicial","Falência","Estabelecimento empresarial"],
-      "Direito Ambiental": ["Princípios ambientais","Licenciamento ambiental","Crimes ambientais","Responsabilidade ambiental","Unidades de conservação","Política Nacional do Meio Ambiente"],
-      "Direito Internacional": ["Fontes do direito internacional","Tratados","Organizações internacionais","Direitos humanos","Jurisdição internacional"],
-      "Direito do Consumidor": ["Relação de consumo","Direitos básicos do consumidor","Responsabilidade do fornecedor","Práticas abusivas","Contratos de consumo"]
-    };
+/* mapa de assuntos */
+const AM={};Object.keys(BANCO).forEach(d=>{AM[d]=Object.keys(BANCO[d])});
 
-    let wordBank = [];
+/* ══════════════════════════════════════════════════════════
+   ESTADO
+══════════════════════════════════════════════════════════ */
+let diff=1,gd=null,aW=null,cC=null,aTb='H';
+const UL={};   /* userLetters: chave "r_c" → letra digitada */
 
-    function seedInitialBank() {
-      const add = (word, clue, level, disc, subj) => {
-        wordBank.push({ word: word.toUpperCase(), clue, level, discipline: disc, subject: subj });
-      };
-      
-      // ========== DIREITO CONSTITUCIONAL ==========
-      add('CONSTITUICAO', 'Lei maior do ordenamento', 1, 'Direito Constitucional', 'Princípios fundamentais');
-      add('DIGNIDADE', 'Princípio fundamental (art. 1º, III)', 2, 'Direito Constitucional', 'Princípios fundamentais');
-      add('SOBERANIA', 'Fundamento da República (art. 1º, I)', 2, 'Direito Constitucional', 'Princípios fundamentais');
-      add('CIDADANIA', 'Fundamento da República (art. 1º, II)', 2, 'Direito Constitucional', 'Princípios fundamentais');
-      add('PLURALISMO', 'Fundamento político (art. 1º, V)', 3, 'Direito Constitucional', 'Princípios fundamentais');
-      add('HABEAS', 'Remédio para proteger liberdade de locomoção', 3, 'Direito Constitucional', 'Remédios constitucionais');
-      add('MANDADO', 'Ação para proteger direito líquido e certo', 3, 'Direito Constitucional', 'Remédios constitucionais');
-      add('ADCT', 'Ato das Disposições Constitucionais Transitórias', 4, 'Direito Constitucional', 'Organização do Estado');
-      add('FEDERACAO', 'Forma de Estado adotada pelo Brasil', 2, 'Direito Constitucional', 'Organização do Estado');
-      add('REPUBLICA', 'Forma de governo (art. 1º)', 1, 'Direito Constitucional', 'Organização do Estado');
-      add('CONTROLE', 'Verificação de compatibilidade com a Constituição', 3, 'Direito Constitucional', 'Controle de constitucionalidade');
-      add('ADIN', 'Ação Direta de Inconstitucionalidade', 4, 'Direito Constitucional', 'Controle de constitucionalidade');
-      add('LEGISLATIVO', 'Poder que elabora as leis', 1, 'Direito Constitucional', 'Organização dos Poderes');
-      add('EXECUTIVO', 'Poder responsável pela administração', 1, 'Direito Constitucional', 'Organização dos Poderes');
-      add('JUDICIARIO', 'Poder que julga os conflitos', 1, 'Direito Constitucional', 'Organização dos Poderes');
-      add('PROCESSO', 'Conjunto de atos para criação de leis', 3, 'Direito Constitucional', 'Processo legislativo');
-      add('EMENDA', 'Proposta de alteração constitucional', 4, 'Direito Constitucional', 'Processo legislativo');
-      
-      // Demais palavras (resumo)
-      add('LICITACAO', 'Procedimento para contratar com a Administração', 2, 'Direito Administrativo', 'Licitações e contratos');
-      add('OBRIGACAO', 'Vínculo jurídico de prestação', 1, 'Direito Civil', 'Obrigações');
-      add('RECURSO', 'Meio de impugnação de decisão judicial', 2, 'Direito Processual Civil', 'Recursos');
-      add('CRIME', 'Infração penal de maior potencial', 1, 'Direito Penal', 'Teoria do crime');
-      // ... (mantidas todas as palavras anteriores)
-    }
-    seedInitialBank();
+/* ══════════════════════════════════════════════════════════
+   DETECÇÃO DO TECLADO VIRTUAL
 
-    function loadLocalWords() {
-      const stored = localStorage.getItem('lexcruza_custom_words');
-      if(stored) {
-        try {
-          const custom = JSON.parse(stored);
-          wordBank = wordBank.concat(custom);
-        } catch(e){}
+   Usamos window.visualViewport quando disponível.
+   Threshold 150px filtra redimensionamentos normais
+   (mudança de orientação, barras do navegador etc.).
+
+   Quando kbdOpen muda:
+   • Adiciona/remove .kbd-open em #GS (esconde .cp).
+   • Atualiza --game-h em iOS (visualViewport.height).
+   • Quando fecha: scroll suave de volta para a célula ativa.
+══════════════════════════════════════════════════════════ */
+let kbdOpen=false;
+const KBD_TH=150;
+
+function initVP(){
+  if(!window.visualViewport)return;
+  const fn=()=>{
+    const vvh=window.visualViewport.height;
+    const sw =window.screen.height;
+
+    /* atualiza a altura do contêiner do jogo no iOS */
+    document.documentElement.style.setProperty('--game-h',vvh+'px');
+
+    const open=(sw-vvh)>KBD_TH;
+    if(open!==kbdOpen){
+      kbdOpen=open;
+      document.getElementById('GS').classList.toggle('kbd-open',open);
+      if(!open&&cC){
+        /* aguarda o layout estabilizar após fechar o teclado */
+        setTimeout(()=>scrollTo(cC[0],cC[1],false),80);
       }
     }
-    loadLocalWords();
+  };
+  window.visualViewport.addEventListener('resize',fn,{passive:true});
+  window.visualViewport.addEventListener('scroll',fn,{passive:true});
+}
 
-    // ---------- ESTADO DA APLICAÇÃO ----------
-    let currentCrossword = null;
-    let timerInterval = null;
-    let seconds = 0;
-    let score = 0;
-    let gameActive = false;
-    let currentDiscipline = 'Direito Constitucional';
-    let currentSubject = 'Princípios fundamentais';
-    let currentDifficulty = 3;
+/* ══════════════════════════════════════════════════════════
+   CONTROLE DE TELAS
+══════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+function scr(id){
+  $('HS').classList.toggle('off',  id!=='HS');
+  $('LS').classList.toggle('on',   id==='LS');
+  $('GS').classList.toggle('on',   id==='GS');
+}
 
-    const discSelect = document.getElementById('disciplineSelect');
-    const subjSelect = document.getElementById('subjectSelect');
-    const diffSlider = document.getElementById('difficultySlider');
-    const diffLabel = document.getElementById('difficultyLabel');
-    const diffValueDisplay = document.getElementById('difficultyValueDisplay');
-    const generateBtn = document.getElementById('generateBtn');
-    const gameArea = document.getElementById('gameArea');
-    const gridContainer = document.getElementById('crosswordGrid');
-    const cluesArea = document.getElementById('cluesArea');
-    const scoreDisplay = document.getElementById('scoreDisplay');
-    const timerDisplay = document.getElementById('timerDisplay');
-    const themeBadge = document.getElementById('themeBadge');
+/* ══════════════════════════════════════════════════════════
+   HOME
+══════════════════════════════════════════════════════════ */
+function updA(){
+  const d=$('DS').value,s=$('AS');
+  s.innerHTML='<option value="">— escolha —</option>';
+  (AM[d]||[]).forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;s.appendChild(o)});
+}
+function sD(d){
+  diff=d;
+  document.querySelectorAll('.db').forEach(b=>b.classList.toggle('on',+b.dataset.d===d));
+}
+function goHome(){
+  scr('HS');
+  $('WIN').style.display='none';
+  $('HE').innerHTML='';
+  kbdOpen=false;
+  $('GS').classList.remove('kbd-open');
+  document.documentElement.style.setProperty('--game-h','100dvh');
+}
 
-    function populateDisciplines() {
-      discSelect.innerHTML = '';
-      Object.keys(DISCIPLINES).forEach(disc => {
-        const opt = document.createElement('option');
-        opt.value = disc;
-        opt.textContent = disc;
-        discSelect.appendChild(opt);
-      });
-      discSelect.value = currentDiscipline;
-      updateSubjectOptions();
+/* ══════════════════════════════════════════════════════════
+   INICIAR JOGO
+══════════════════════════════════════════════════════════ */
+function start(){
+  const disc=$('DS').value,ass=$('AS').value,ee=$('HE');
+  ee.innerHTML='';
+  if(!disc||!ass){ee.innerHTML='<div class="herr">Selecione a disciplina e o assunto.</div>';return}
+  scr('LS');
+  setTimeout(()=>{
+    try{
+      const banco=BANCO[disc]?.[ass];
+      if(!banco)throw new Error('Assunto não encontrado no banco.');
+      const n=[4,5,6,7,8][diff-1];
+      const pw=[...banco].sort(()=>Math.random()-.5).slice(0,n);
+      const bd=buildBoard(pw);
+      if(!bd)throw new Error('Não foi possível montar o tabuleiro. Tente novamente.');
+      gd=bd;aW=null;cC=null;
+      Object.keys(UL).forEach(k=>delete UL[k]);
+      renderGame(bd,disc,ass);
+      scr('GS');
+    }catch(e){
+      scr('HS');
+      $('HE').innerHTML=`<div class="herr">${e.message}</div>`;
     }
+  },380);
+}
 
-    function updateSubjectOptions() {
-      const disc = discSelect.value;
-      const subjects = DISCIPLINES[disc] || [];
-      subjSelect.innerHTML = '';
-      subjects.forEach(sub => {
-        const opt = document.createElement('option');
-        opt.value = sub;
-        opt.textContent = sub;
-        subjSelect.appendChild(opt);
-      });
-      if(subjects.length) subjSelect.value = subjects[0];
-      currentSubject = subjSelect.value;
-    }
+/* ══════════════════════════════════════════════════════════
+   CONSTRUÇÃO DO TABULEIRO
+   Algoritmo de cruzamento: coloca a primeira palavra no
+   centro, depois tenta encaixar as demais nas intersecções.
+══════════════════════════════════════════════════════════ */
+function buildBoard(palavras){
+  const S=19;
+  const G=Array.from({length:S},()=>Array(S).fill(null));
+  const placed=[],NM={};let nc=1;
 
-    discSelect.addEventListener('change', ()=>{
-      currentDiscipline = discSelect.value;
-      updateSubjectOptions();
-    });
-    subjSelect.addEventListener('change', ()=> currentSubject = subjSelect.value);
-    
-    diffSlider.addEventListener('input', ()=>{
-      const val = parseInt(diffSlider.value);
-      const labels = ['1 - Básico','2 - Intermediário','3 - Técnico','4 - Avançado','5 - OAB/Concursos'];
-      diffLabel.textContent = labels[val-1];
-      diffValueDisplay.textContent = `Nível ${val}`;
-      currentDifficulty = val;
-    });
-
-    populateDisciplines();
-    diffSlider.dispatchEvent(new Event('input'));
-
-    // ---------- FILTRO E GERAÇÃO ----------
-    function filterWords(discipline, subject, maxLevel) {
-      let filtered = wordBank.filter(w => 
-        w.discipline === discipline && w.subject === subject && w.level <= maxLevel
-      );
-      if (filtered.length === 0) {
-        filtered = wordBank.filter(w => w.discipline === discipline && w.subject === subject);
+  function can(w,r,c,dir){
+    const l=w.length;
+    if(dir==='H'){
+      if(c+l>S)return false;
+      if(c>0&&G[r][c-1])return false;
+      if(c+l<S&&G[r][c+l])return false;
+      for(let i=0;i<l;i++){
+        const v=G[r][c+i];
+        if(v&&v!==w[i])return false;
+        if(!v){if(r>0&&G[r-1][c+i])return false;if(r<S-1&&G[r+1][c+i])return false}
       }
-      return filtered;
-    }
-
-    function generateCrosswordLayout(words) {
-      if(!words.length) return null;
-      const size = 12; 
-      let grid = Array(size).fill().map(()=>Array(size).fill(''));
-      let placedWords = [];
-      
-      const sorted = [...words].sort((a,b)=> b.word.length - a.word.length);
-      
-      const first = sorted[0];
-      const startRow = Math.floor(size/2);
-      const startCol = Math.floor((size - first.word.length)/2);
-      for(let i=0; i<first.word.length; i++) {
-        grid[startRow][startCol+i] = first.word[i];
-      }
-      placedWords.push({ word: first.word, clue: first.clue, row: startRow, col: startCol, direction: 'across' });
-
-      for(let i=1; i<sorted.length && placedWords.length < 10; i++) {
-        const candidate = sorted[i];
-        const w = candidate.word;
-        let placed = false;
-        for(let r=0; r<size && !placed; r++) {
-          for(let c=0; c<size; c++) {
-            const letter = grid[r][c];
-            if(!letter) continue;
-            const idx = w.indexOf(letter);
-            if(idx===-1) continue;
-            
-            const rowStart = r - idx;
-            if(rowStart >=0 && rowStart + w.length <= size) {
-              let canPlace = true;
-              for(let k=0; k<w.length; k++) {
-                const cell = grid[rowStart+k][c];
-                if(cell && cell !== w[k]) { canPlace = false; break; }
-              }
-              if(canPlace) {
-                for(let k=0; k<w.length; k++) grid[rowStart+k][c] = w[k];
-                placedWords.push({ word: w, clue: candidate.clue, row: rowStart, col: c, direction: 'down' });
-                placed = true; break;
-              }
-            }
-            const colStart = c - idx;
-            if(!placed && colStart >=0 && colStart + w.length <= size) {
-              let canPlace = true;
-              for(let k=0; k<w.length; k++) {
-                const cell = grid[r][colStart+k];
-                if(cell && cell !== w[k]) { canPlace = false; break; }
-              }
-              if(canPlace) {
-                for(let k=0; k<w.length; k++) grid[r][colStart+k] = w[k];
-                placedWords.push({ word: w, clue: candidate.clue, row: r, col: colStart, direction: 'across' });
-                placed = true; break;
-              }
-            }
-          }
-        }
-      }
-      return { grid, placedWords };
-    }
-
-    function buildCrosswordData(layout) {
-      if(!layout) return null;
-      const { grid, placedWords } = layout;
-      const rows = grid.length, cols = grid[0].length;
-      const solution = grid.map(row=>[...row]);
-      const numberMap = Array(rows).fill().map(()=>Array(cols).fill(0));
-      let num = 1;
-      const acrossClues = [], downClues = [];
-      
-      for(let r=0; r<rows; r++) {
-        for(let c=0; c<cols; c++) {
-          if(!grid[r][c]) continue;
-          const isStartAcross = (c===0 || !grid[r][c-1]) && (c+1<cols && grid[r][c+1]);
-          const isStartDown = (r===0 || !grid[r-1][c]) && (r+1<rows && grid[r+1][c]);
-          if(isStartAcross || isStartDown) {
-            numberMap[r][c] = num;
-            if(isStartAcross) {
-              const wp = placedWords.find(w=> w.direction==='across' && w.row===r && w.col===c);
-              if(wp) acrossClues.push({ num, clue: wp.clue, word: wp.word });
-            }
-            if(isStartDown) {
-              const wp = placedWords.find(w=> w.direction==='down' && w.row===r && w.col===c);
-              if(wp) downClues.push({ num, clue: wp.clue, word: wp.word });
-            }
-            num++;
-          }
-        }
-      }
-      return { grid, solution, rows, cols, acrossClues, downClues, numberMap, placedWords };
-    }
-
-    function generateCrossword() {
-      const wordsAvail = filterWords(currentDiscipline, currentSubject, currentDifficulty);
-      if(wordsAvail.length < 2) {
-        alert('Poucas palavras para este filtro. Tente expandir o banco ou escolher outro assunto.');
-        return null;
-      }
-      const layout = generateCrosswordLayout(wordsAvail.slice(0,12));
-      if(!layout || layout.placedWords.length < 2) {
-        alert('Não foi possível montar uma grade com as palavras disponíveis. Tente outro assunto.');
-        return null;
-      }
-      return buildCrosswordData(layout);
-    }
-
-    // ---------- RENDERIZAÇÃO (com avanço automático) ----------
-    function moveToNextCell(currentInput) {
-      const row = parseInt(currentInput.dataset.row);
-      const col = parseInt(currentInput.dataset.col);
-      const inputs = Array.from(document.querySelectorAll('.cell-input:not([disabled])'));
-      
-      let nextInput = inputs.find(inp => 
-        parseInt(inp.dataset.row) === row && parseInt(inp.dataset.col) > col
-      );
-      if (!nextInput) {
-        nextInput = inputs.find(inp => parseInt(inp.dataset.row) > row);
-      }
-      if (nextInput) {
-        nextInput.focus();
+    }else{
+      if(r+l>S)return false;
+      if(r>0&&G[r-1][c])return false;
+      if(r+l<S&&G[r+l][c])return false;
+      for(let i=0;i<l;i++){
+        const v=G[r+i][c];
+        if(v&&v!==w[i])return false;
+        if(!v){if(c>0&&G[r+i][c-1])return false;if(c<S-1&&G[r+i][c+1])return false}
       }
     }
-
-    function handleCellInput(e) {
-      const input = e.target;
-      let val = input.value.toUpperCase().replace(/[^A-ZÀ-Ú]/g, '');
-      input.value = val;
-      if (val.length === 1) {
-        moveToNextCell(input);
-      }
+    return true;
+  }
+  function put(w,r,c,dir,def){
+    const cells=[];
+    for(let i=0;i<w.length;i++){
+      const rr=dir==='H'?r:r+i,cc=dir==='H'?c+i:c;
+      G[rr][cc]=w[i];cells.push([rr,cc]);
     }
-
-    function renderGrid(data) {
-      gridContainer.style.gridTemplateColumns = `repeat(${data.cols}, 1fr)`;
-      gridContainer.innerHTML = '';
-      for(let r=0; r<data.rows; r++) {
-        for(let c=0; c<data.cols; c++) {
-          const cell = document.createElement('div');
-          cell.className = 'grid-cell';
-          const input = document.createElement('input');
-          input.className = 'cell-input';
-          input.maxLength = 1;
-          input.dataset.row = r;
-          input.dataset.col = c;
-          
-          if(!data.grid[r][c]) {
-            input.disabled = true;
-            input.style.background = '#eef2f7';
-            input.style.borderColor = '#ccd7e4';
-          } else {
-            input.addEventListener('input', handleCellInput);
-          }
-          if(data.numberMap[r][c]) {
-            const numSpan = document.createElement('span');
-            numSpan.className = 'cell-number';
-            numSpan.textContent = data.numberMap[r][c];
-            cell.appendChild(numSpan);
-          }
-          cell.appendChild(input);
-          gridContainer.appendChild(cell);
-        }
-      }
-      
-      cluesArea.innerHTML = '';
-      const acrossDiv = document.createElement('div');
-      acrossDiv.innerHTML = '<strong>➡️ Horizontais</strong><br>';
-      data.acrossClues.forEach(c => { acrossDiv.innerHTML += `<div class="clue-item"><span class="clue-num">${c.num}.</span> ${c.clue}</div>`; });
-      const downDiv = document.createElement('div');
-      downDiv.innerHTML = '<strong>⬇️ Verticais</strong><br>';
-      data.downClues.forEach(c => { downDiv.innerHTML += `<div class="clue-item"><span class="clue-num">${c.num}.</span> ${c.clue}</div>`; });
-      cluesArea.appendChild(acrossDiv);
-      cluesArea.appendChild(downDiv);
+    const k=`${r},${c}`;if(!NM[k])NM[k]=nc++;
+    placed.push({word:w,row:r,col:c,dir,def,num:NM[k],cells});
+  }
+  const sh=[...palavras].sort(()=>Math.random()-.5);
+  const mid=Math.floor(S/2);
+  put(sh[0].p,mid,mid-Math.floor(sh[0].p.length/2),'H',sh[0].d);
+  for(let wi=1;wi<sh.length;wi++){
+    const w=sh[wi].p;let best=null,bs=-1;
+    for(const p of placed)for(let pi=0;pi<p.word.length;pi++)for(let wi2=0;wi2<w.length;wi2++){
+      if(p.word[pi]!==w[wi2])continue;
+      if(p.dir==='H'){const r=p.row-wi2,c=p.col+pi;if(r>=0&&can(w,r,c,'V')&&wi2>bs){best={r,c,dir:'V'};bs=wi2}}
+      else{const r=p.row+pi,c=p.col-wi2;if(c>=0&&can(w,r,c,'H')&&wi2>bs){best={r,c,dir:'H'};bs=wi2}}
     }
+    if(best)put(w,best.r,best.c,best.dir,sh[wi].d);
+  }
+  if(placed.length<2)return null;
+  let mr=S,xr=0,mc=S,xc=0;
+  placed.forEach(p=>p.cells.forEach(([r,c])=>{mr=Math.min(mr,r);xr=Math.max(xr,r);mc=Math.min(mc,c);xc=Math.max(xc,c)}));
+  const tg=[];
+  for(let r=mr;r<=xr;r++)tg.push(G[r].slice(mc,xc+1));
+  placed.forEach(p=>{p.row-=mr;p.col-=mc;p.cells=p.cells.map(([r,c])=>[r-mr,c-mc])});
+  return{grid:tg,placed,rows:xr-mr+1,cols:xc-mc+1};
+}
 
-    function clearHighlights() {
-      document.querySelectorAll('.cell-input').forEach(inp => {
-        inp.classList.remove('correct-highlight', 'error-highlight');
-      });
+/* ══════════════════════════════════════════════════════════
+   RENDERIZAR JOGO
+══════════════════════════════════════════════════════════ */
+function renderGame(bd,disc,ass){
+  $('GT').textContent=ass;
+  $('GM').textContent=`${disc} · Nível ${diff}`;
+  updProg();
+
+  /* tamanho de célula: sem scroll horizontal
+     padding total = 20px → (innerWidth-20)/colunas, min 24px, max 36px */
+  const cs=Math.max(24,Math.min(36,Math.floor((window.innerWidth-20)/bd.cols)));
+  const fs=Math.max(10,Math.round(cs*.38));
+  const R=document.documentElement;
+  R.style.setProperty('--cell',cs+'px');
+  R.style.setProperty('--cfs',fs+'px');
+
+  let h=`<div class="board" id="BG" style="grid-template-columns:repeat(${bd.cols},var(--cell));grid-template-rows:repeat(${bd.rows},var(--cell));">`;
+  for(let r=0;r<bd.rows;r++)for(let c=0;c<bd.cols;c++){
+    const l=bd.grid[r][c];
+    if(!l){h+=`<div class="cell emp"></div>`;continue}
+    const nums=bd.placed.filter(p=>p.row===r&&p.col===c).map(p=>p.num);
+    const nn=nums.length?`<span class="cn">${nums[0]}</span>`:'';
+    h+=`<div class="cell" id="c${r}_${c}" onclick="clk(${r},${c})">${nn}<span class="cl" id="L${r}_${c}"></span></div>`;
+  }
+  h+='</div>';
+  $('BA').innerHTML=h;
+
+  const H=bd.placed.filter(p=>p.dir==='H');
+  sTab('H');
+  if(H.length)selW(H[0].num,'H');
+  else{const V=bd.placed.filter(p=>p.dir==='V');if(V.length)selW(V[0].num,'V')}
+}
+
+/* ══════════════════════════════════════════════════════════
+   PROGRESSO
+══════════════════════════════════════════════════════════ */
+const ck=(r,c)=>`${r}_${c}`;
+const isSolved=p=>p.cells.every(([r,c])=>UL[ck(r,c)]===gd.grid[r][c]);
+
+function updProg(){
+  if(!gd)return;
+  const s=gd.placed.filter(p=>isSolved(p)).length,t=gd.placed.length;
+  const pp=$('PP');
+  pp.textContent=`${s}/${t}`;
+  pp.classList.toggle('ok',s===t);
+  if(s===t)$('WIN').style.display='block';
+}
+
+/* ══════════════════════════════════════════════════════════
+   ABAS DE DICAS
+══════════════════════════════════════════════════════════ */
+function sTab(t){
+  aTb=t;
+  $('TH').classList.toggle('on',t==='H');
+  $('TV').classList.toggle('on',t==='V');
+  if(!gd)return;
+  const list=gd.placed.filter(p=>p.dir===t).sort((a,b)=>a.num-b.num);
+  $('CL').innerHTML=list.map(p=>{
+    const a=aW&&aW.num===p.num&&aW.dir===t;
+    return`<div class="ci${a?' act':''}${isSolved(p)?' done':''}" id="ci${t}${p.num}" onclick="selW(${p.num},'${t}')">`
+      +`<span class="cn2">${p.num}</span><span class="ct2">${p.def}</span></div>`;
+  }).join('');
+}
+
+/* atualiza estado act/done sem recriar a lista */
+function rfClues(){
+  document.querySelectorAll('.ci').forEach(e=>e.classList.remove('act'));
+  gd&&gd.placed.forEach(p=>{$(`ci${p.dir}${p.num}`)?.classList.toggle('done',isSolved(p))});
+  if(!aW)return;
+  const e=$(`ci${aW.dir}${aW.num}`);
+  if(e){e.classList.add('act');e.scrollIntoView({block:'nearest',behavior:'smooth'})}
+}
+
+/* ══════════════════════════════════════════════════════════
+   BARRA DA PALAVRA ATIVA
+══════════════════════════════════════════════════════════ */
+function updWB(){
+  if(!aW)return;
+  $('WBN').textContent=`${aW.num}${aW.dir==='H'?'→':'↓'}`;
+  $('WBD').textContent=aW.def;
+}
+
+/* ══════════════════════════════════════════════════════════
+   SELECIONAR PALAVRA
+══════════════════════════════════════════════════════════ */
+function selW(num,dir){
+  if(!gd)return;
+  const p=gd.placed.find(x=>x.num===num&&x.dir===dir);
+  if(!p)return;
+  aW=p;
+  document.querySelectorAll('.cell:not(.emp)').forEach(c=>c.classList.remove('hl'));
+  p.cells.forEach(([r,c])=>{const e=$(`c${r}_${c}`);if(e&&!e.classList.contains('ok'))e.classList.add('hl')});
+  if(dir!==aTb)sTab(dir);else rfClues();
+  updWB();
+  setCur(p.row,p.col);
+}
+
+/* ══════════════════════════════════════════════════════════
+   CÉLULA ATIVA
+══════════════════════════════════════════════════════════ */
+function setCur(r,c){
+  if(cC){const[pr,pc]=cC;$(`c${pr}_${pc}`)?.classList.remove('cur')}
+  cC=[r,c];
+  $(`c${r}_${c}`)?.classList.add('cur');
+  const hi=$('HI');
+  hi.value='';
+  /* preventScroll evita que o browser suba a página para o input oculto */
+  hi.focus({preventScroll:true});
+  scrollTo(r,c,true);
+}
+
+/* ══════════════════════════════════════════════════════════
+   SCROLL PARA CÉLULA ATIVA
+   Centraliza a célula no board-area.
+   smooth=true → animado, false → instantâneo.
+══════════════════════════════════════════════════════════ */
+function scrollTo(r,c,smooth){
+  const area=$('BA');
+  const cel=$(`c${r}_${c}`);
+  if(!area||!cel)return;
+  const aR=area.getBoundingClientRect();
+  const cR=cel.getBoundingClientRect();
+  const relT=cR.top -aR.top +area.scrollTop;
+  const relL=cR.left-aR.left+area.scrollLeft;
+  area.scrollTo({
+    top: Math.max(0,relT-(aR.height/2)+(cR.height/2)),
+    left:Math.max(0,relL-(aR.width /2)+(cR.width /2)),
+    behavior:smooth?'smooth':'instant'
+  });
+}
+
+/* botão "centralizar palavra ativa" */
+function ctrA(){
+  if(!aW)return;
+  const mid=Math.floor(aW.cells.length/2);
+  const[r,c]=aW.cells[mid];
+  scrollTo(r,c,true);
+}
+
+/* ══════════════════════════════════════════════════════════
+   CLIQUE EM CÉLULA
+══════════════════════════════════════════════════════════ */
+function clk(r,c){
+  if(!gd)return;
+  const cds=gd.placed.filter(p=>p.cells.some(([pr,pc])=>pr===r&&pc===c));
+  if(!cds.length)return;
+  /* se já está nesta célula: alterna direção */
+  if(cC&&cC[0]===r&&cC[1]===c){
+    if(cds.length>1){
+      const o=cds.find(p=>!(p.num===aW?.num&&p.dir===aW?.dir));
+      if(o){selW(o.num,o.dir);return}
     }
+    $('HI').focus({preventScroll:true});
+    return;
+  }
+  if(cds.length===1){selW(cds[0].num,cds[0].dir);return}
+  const same=cds.find(p=>p.dir===aW?.dir);
+  selW((same||cds[0]).num,(same||cds[0]).dir);
+}
 
-    function updateScoreAndTimer() {
-      scoreDisplay.textContent = score;
-      const m = Math.floor(seconds/60).toString().padStart(2,'0');
-      const s = (seconds%60).toString().padStart(2,'0');
-      timerDisplay.textContent = `${m}:${s}`;
+/* ══════════════════════════════════════════════════════════
+   INPUT OCULTO — EVENTOS
+
+   keydown: trata teclas de controle (backspace, setas, enter).
+   input:   trata letras vindas do teclado virtual (Android IME
+            pode não disparar keydown com key correto).
+   blur:    re-foca após 120ms (iOS scroll dispara blur temporário).
+══════════════════════════════════════════════════════════ */
+const HI=$('HI');
+const norm=s=>s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+HI.addEventListener('keydown',e=>{
+  if(!cC||!gd)return;
+  const[r,c]=cC;
+  if(e.key==='Backspace'){
+    e.preventDefault();
+    UL[ck(r,c)]?clrCell(r,c):mvPrev(r,c);
+    return;
+  }
+  const AR={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]};
+  if(AR[e.key]){e.preventDefault();mvDir(r,c,...AR[e.key]);return}
+  if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();nxtW();return}
+  if(e.key==='Escape'){HI.blur();return}
+  const ch=e.key.length===1?norm(e.key):'';
+  if(/^[A-Z]$/.test(ch)){e.preventDefault();type(r,c,ch)}
+});
+
+HI.addEventListener('input',()=>{
+  if(!cC||!gd)return;
+  const v=norm(HI.value).replace(/[^A-Z]/g,'');
+  HI.value='';
+  if(!v)return;
+  type(cC[0],cC[1],v[v.length-1]);
+});
+
+HI.addEventListener('blur',()=>{
+  if(!cC)return;
+  /* re-foca apenas se o jogo ainda está ativo */
+  setTimeout(()=>{
+    if(cC&&$('GS').classList.contains('on'))
+      HI.focus({preventScroll:true});
+  },120);
+});
+
+/* ══════════════════════════════════════════════════════════
+   DIGITAÇÃO
+══════════════════════════════════════════════════════════ */
+function type(r,c,ch){
+  UL[ck(r,c)]=ch;
+  const lt=$(`L${r}_${c}`),cl=$(`c${r}_${c}`);
+  if(lt)lt.textContent=ch;
+  if(cl){
+    const corr=ch===gd.grid[r][c];
+    cl.classList.toggle('ok',corr);
+    cl.classList.toggle('hl',!corr&&!!aW&&aW.cells.some(([pr,pc])=>pr===r&&pc===c));
+    if(corr&&navigator.vibrate)navigator.vibrate(25); /* ✓ feedback tátil */
+  }
+  updProg();rfClues();
+  mvNext(r,c);
+}
+function clrCell(r,c){
+  delete UL[ck(r,c)];
+  const lt=$(`L${r}_${c}`),cl=$(`c${r}_${c}`);
+  if(lt)lt.textContent='';
+  if(cl){
+    cl.classList.remove('ok');
+    if(aW&&aW.cells.some(([pr,pc])=>pr===r&&pc===c))cl.classList.add('hl');
+  }
+  updProg();rfClues();
+}
+
+/* ══════════════════════════════════════════════════════════
+   NAVEGAÇÃO ENTRE CÉLULAS
+══════════════════════════════════════════════════════════ */
+function mvNext(r,c){
+  if(!aW)return;
+  const i=aW.cells.findIndex(([pr,pc])=>pr===r&&pc===c);
+  if(i<aW.cells.length-1){const[nr,nc]=aW.cells[i+1];setCur(nr,nc)}
+}
+function mvPrev(r,c){
+  if(!aW)return;
+  const i=aW.cells.findIndex(([pr,pc])=>pr===r&&pc===c);
+  if(i>0){const[nr,nc]=aW.cells[i-1];clrCell(nr,nc);setCur(nr,nc)}
+}
+function mvDir(r,c,dr,dc){
+  const nr=r+dr,nc=c+dc;
+  if(nr<0||nr>=gd.rows||nc<0||nc>=gd.cols)return;
+  if(!gd.grid[nr][nc])return;
+  setCur(nr,nc);
+}
+function nxtW(){
+  if(!gd||!aW)return;
+  const all=gd.placed.slice().sort((a,b)=>a.num-b.num||a.dir.localeCompare(b.dir));
+  const i=all.findIndex(p=>p.num===aW.num&&p.dir===aW.dir);
+  for(let x=1;x<=all.length;x++){
+    const n=all[(i+x)%all.length];
+    if(!isSolved(n)){selW(n.num,n.dir);return}
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   VERIFICAR — marca erros em vermelho por 900ms
+══════════════════════════════════════════════════════════ */
+function chk(){
+  if(!gd)return;
+  let err=0;
+  gd.placed.forEach(p=>p.cells.forEach(([r,c])=>{
+    const v=UL[ck(r,c)],cl=$(`c${r}_${c}`);
+    if(v&&v!==gd.grid[r][c]){
+      err++;
+      if(cl){cl.classList.add('ef');setTimeout(()=>cl.classList.remove('ef'),900)}
     }
+  }));
+  if(err>0&&navigator.vibrate)navigator.vibrate([40,30,40]); /* ✗ feedback tátil */
+  if(err===0)updProg();
+}
 
-    function startTimer() {
-      if(timerInterval) clearInterval(timerInterval);
-      seconds = 0;
-      updateScoreAndTimer();
-      timerInterval = setInterval(()=>{
-        if(gameActive) {
-          seconds++;
-          updateScoreAndTimer();
-        }
-      }, 1000);
-    }
+/* ══════════════════════════════════════════════════════════
+   REVELAR
+══════════════════════════════════════════════════════════ */
+function rev(){
+  if(!gd)return;
+  gd.placed.forEach(p=>p.cells.forEach(([r,c])=>{
+    UL[ck(r,c)]=gd.grid[r][c];
+    const lt=$(`L${r}_${c}`),cl=$(`c${r}_${c}`);
+    if(lt)lt.textContent=gd.grid[r][c];
+    if(cl){cl.classList.add('ok');cl.classList.remove('hl','cur','ef');cl.style.cssText=''}
+  }));
+  cC=null;updProg();rfClues();
+  $('WIN').style.display='block';
+}
 
-    function stopTimer() {
-      if(timerInterval) clearInterval(timerInterval);
-      timerInterval = null;
-    }
-
-    function resetGameState() {
-      stopTimer();
-      gameActive = true;
-      seconds = 0;
-      score = 0;
-      updateScoreAndTimer();
-      startTimer();
-      clearHighlights();
-    }
-
-    function loadCrossword(data) {
-      currentCrossword = data;
-      renderGrid(data);
-      themeBadge.textContent = `${currentDiscipline} · ${currentSubject}`;
-      gameArea.style.display = 'block';
-      resetGameState();
-    }
-
-    generateBtn.addEventListener('click', ()=>{
-      const data = generateCrossword();
-      if(data) {
-        loadCrossword(data);
-      }
-    });
-
-    // ---------- AÇÕES ----------
-    document.getElementById('verifyBtn').addEventListener('click', ()=>{
-      if(!currentCrossword) return;
-      const inputs = document.querySelectorAll('.cell-input:not([disabled])');
-      let correctCount = 0, total = 0;
-      inputs.forEach(inp => {
-        const r = parseInt(inp.dataset.row), c = parseInt(inp.dataset.col);
-        const sol = currentCrossword.solution[r][c];
-        if(!sol) return;
-        total++;
-        const val = inp.value.toUpperCase();
-        inp.classList.remove('correct-highlight','error-highlight');
-        if(val === sol) {
-          inp.classList.add('correct-highlight');
-          correctCount++;
-        } else {
-          inp.classList.add('error-highlight');
-        }
-      });
-      score = correctCount * 10;
-      updateScoreAndTimer();
-    });
-
-    document.getElementById('gabaritoBtn').addEventListener('click', ()=>{
-      if(!currentCrossword) return;
-      document.querySelectorAll('.cell-input:not([disabled])').forEach(inp => {
-        const r = parseInt(inp.dataset.row), c = parseInt(inp.dataset.col);
-        inp.value = currentCrossword.solution[r][c];
-      });
-    });
-
-    document.getElementById('restartBtn').addEventListener('click', ()=>{
-      if(!currentCrossword) return;
-      document.querySelectorAll('.cell-input:not([disabled])').forEach(inp => { inp.value = ''; });
-      clearHighlights();
-      seconds = 0; score = 0; updateScoreAndTimer();
-      if(timerInterval) { stopTimer(); startTimer(); }
-      gameActive = true;
-    });
-
-    // ---------- EXPANSÃO DO BANCO (manual) ----------
-    const toggleBtn = document.getElementById('toggleDbExpand');
-    const panel = document.getElementById('dbExpandPanel');
-    toggleBtn.addEventListener('click', ()=> panel.style.display = panel.style.display==='flex'?'none':'flex');
-    
-    const newDisc = document.getElementById('newDiscipline');
-    const newSub = document.getElementById('newSubject');
-    Object.keys(DISCIPLINES).forEach(d => { const o = document.createElement('option'); o.value=d; o.textContent=d; newDisc.appendChild(o); });
-    newDisc.addEventListener('change', ()=>{
-      const subs = DISCIPLINES[newDisc.value]||[];
-      newSub.innerHTML = ''; subs.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; newSub.appendChild(o); });
-    });
-    newDisc.dispatchEvent(new Event('change'));
-
-    document.getElementById('saveWordBtn').addEventListener('click', ()=>{
-      const word = document.getElementById('newWord').value.trim().toUpperCase();
-      const clue = document.getElementById('newClue').value.trim();
-      const level = parseInt(document.getElementById('newLevel').value);
-      const disc = newDisc.value, subj = newSub.value;
-      if(!word || !clue) { alert('Preencha palavra e dica'); return; }
-      const newEntry = { word, clue, level, discipline: disc, subject: subj };
-      wordBank.push(newEntry);
-      let custom = localStorage.getItem('lexcruza_custom_words');
-      let arr = custom ? JSON.parse(custom) : [];
-      arr.push(newEntry);
-      localStorage.setItem('lexcruza_custom_words', JSON.stringify(arr));
-      alert(`"${word}" adicionada ao banco!`);
-      document.getElementById('newWord').value = '';
-      document.getElementById('newClue').value = '';
-    });
-
-    // ---------- IMPORTAÇÃO CSV + MODELO ----------
-    const toggleCsvBtn = document.getElementById('toggleCsvImport');
-    const csvPanel = document.getElementById('csvImportPanel');
-    toggleCsvBtn.addEventListener('click', ()=> csvPanel.style.display = csvPanel.style.display==='flex'?'none':'flex');
-
-    const csvFileInput = document.getElementById('csvFileInput');
-    const previewCsvBtn = document.getElementById('previewCsvBtn');
-    const csvPreviewContainer = document.getElementById('csvPreviewContainer');
-    const csvPreviewContent = document.getElementById('csvPreviewContent');
-    const confirmImportCsvBtn = document.getElementById('confirmImportCsvBtn');
-    const downloadModelBtn = document.getElementById('downloadModelCsvBtn');
-
-    let parsedCsvWords = [];
-
-    // Modelo CSV
-    const CSV_MODEL_CONTENT = `word,clue,level,discipline,subject
-HABEAS,Remédio constitucional para proteger liberdade de locomoção,3,Direito Constitucional,Remédios constitucionais
-MANDADO,Ação para proteger direito líquido e certo,3,Direito Constitucional,Remédios constitucionais
-USUCAPIAO,Modo originário de aquisição de propriedade,3,Direito Civil,Direitos reais
-LICITACAO,Procedimento para contratar com a Administração,2,Direito Administrativo,Licitações e contratos
-DIGNIDADE,Princípio fundamental da República,2,Direito Constitucional,Princípios fundamentais
-CULPA,Elemento da culpabilidade (imprudência/negligência),2,Direito Penal,Culpabilidade
-RECURSO,Meio de impugnação de decisão judicial,2,Direito Processual Civil,Recursos
-JORNADA,Duração do trabalho prevista no art. 7º XIII,1,Direito do Trabalho,Jornada de trabalho
-TRIBUTO,Prestação pecuniária compulsória instituída por lei,1,Direito Tributário,Espécies de tributos
-CONSUMIDOR,Destinatário final de produto ou serviço,1,Direito do Consumidor,Relação de consumo`;
-
-    downloadModelBtn.addEventListener('click', () => {
-      const blob = new Blob([CSV_MODEL_CONTENT], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', 'modelo_lexcruza.csv');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    });
-
-    function parseCsvToWords(csvText) {
-      const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
-      if (lines.length < 2) return { words: [], errors: ['Arquivo vazio ou sem dados.'] };
-      
-      const header = lines[0].toLowerCase();
-      if (!header.includes('word') || !header.includes('clue') || !header.includes('level') || !header.includes('discipline') || !header.includes('subject')) {
-        return { words: [], errors: ['Cabeçalho inválido. Esperado: word,clue,level,discipline,subject'] };
-      }
-
-      const words = [];
-      const errors = [];
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line) continue;
-        const parts = line.split(',').map(p => p.trim());
-        if (parts.length < 5) {
-          errors.push(`Linha ${i+1}: número incorreto de colunas.`);
-          continue;
-        }
-        let [word, clue, levelStr, discipline, subject] = parts;
-        word = word.toUpperCase().replace(/[^A-ZÀ-Ú]/g, '');
-        if (!word) {
-          errors.push(`Linha ${i+1}: palavra inválida.`);
-          continue;
-        }
-        const level = parseInt(levelStr);
-        if (isNaN(level) || level < 1 || level > 5) {
-          errors.push(`Linha ${i+1}: nível deve ser entre 1 e 5.`);
-          continue;
-        }
-        if (!DISCIPLINES[discipline]) {
-          errors.push(`Linha ${i+1}: disciplina "${discipline}" não reconhecida.`);
-          continue;
-        }
-        if (!DISCIPLINES[discipline].includes(subject)) {
-          errors.push(`Linha ${i+1}: assunto "${subject}" não pertence à disciplina.`);
-          continue;
-        }
-        words.push({ word, clue, level, discipline, subject });
-      }
-      return { words, errors };
-    }
-
-    previewCsvBtn.addEventListener('click', () => {
-      const file = csvFileInput.files[0];
-      if (!file) { alert('Selecione um arquivo CSV.'); return; }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target.result;
-        const { words, errors } = parseCsvToWords(content);
-        parsedCsvWords = words;
-        
-        let previewHtml = '';
-        if (errors.length > 0) {
-          previewHtml += `<strong>⚠️ Erros encontrados:</strong><br>${errors.join('<br>')}<br><br>`;
-        }
-        previewHtml += `<strong>📋 Palavras válidas (${words.length}):</strong><br>`;
-        words.slice(0, 5).forEach(w => {
-          previewHtml += `• ${w.word} (${w.discipline} / ${w.subject} / Nível ${w.level})<br>`;
-        });
-        if (words.length > 5) previewHtml += `... e mais ${words.length-5} palavra(s).`;
-        
-        csvPreviewContent.innerHTML = previewHtml;
-        csvPreviewContainer.style.display = 'block';
-        confirmImportCsvBtn.disabled = words.length === 0;
-      };
-      reader.readAsText(file, 'UTF-8');
-    });
-
-    confirmImportCsvBtn.addEventListener('click', () => {
-      if (parsedCsvWords.length === 0) return;
-      wordBank.push(...parsedCsvWords);
-      let custom = localStorage.getItem('lexcruza_custom_words');
-      let arr = custom ? JSON.parse(custom) : [];
-      arr.push(...parsedCsvWords);
-      localStorage.setItem('lexcruza_custom_words', JSON.stringify(arr));
-      alert(`${parsedCsvWords.length} palavras importadas com sucesso!`);
-      csvPreviewContainer.style.display = 'none';
-      csvFileInput.value = '';
-      parsedCsvWords = [];
-    });
-  })();
+/* ══════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════ */
+initVP();
 </script>
 </body>
 </html>
